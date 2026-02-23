@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#0f172a"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="EMT Quiz"/>
+  <meta name="description" content="EMT Training — 368 questions across 6 modules"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icon-192.png"/>
+  <title>EMT Quiz App</title>
+  <style>
+    html, body, #root { margin:0; padding:0; height:100%; }
+    body { background:#0f172a; font-family:sans-serif; }
+    #splash {
+      position:fixed; inset:0; background:linear-gradient(135deg,#0f172a,#1e1b4b,#312e81);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      z-index:99999; transition:opacity .6s ease;
+    }
+    #splash-icon {
+      width:80px; height:80px; border-radius:24px;
+      background:linear-gradient(135deg,#0ea5e9,#6366f1);
+      display:flex; align-items:center; justify-content:center;
+      font-size:42px; box-shadow:0 12px 40px rgba(99,102,241,.5);
+      margin-bottom:20px;
+      animation:pulse 1.4s ease infinite;
+    }
+    #splash h1 { color:#fff; font-size:26px; margin:0 0 6px; font-weight:900; letter-spacing:-.5px; }
+    #splash p  { color:rgba(255,255,255,.5); font-size:13px; margin:0; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(.95)} }
+    .hidden { opacity:0; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <!-- Splash screen -->
+  <div id="splash">
+    <div id="splash-icon">🚨</div>
+    <h1>EMT Quiz App</h1>
+    <p>Loading 368 questions…</p>
+  </div>
+
+  <div id="root"></div>
+
+  <!-- QB Data (pure JS — no transpilation needed) -->
+  <script>
+
+const QB = [
+  // ─── VITAL SIGNS ─────────────────────────────────────────────────────────
+  { id:"v1",  mod:"Vital Signs", topic:"Respiratory Rate", type:"mc", diff:1, q:"Normal respiratory rate for an ADULT?", o:["6–10 /min","12–20 /min","20–30 /min","30–40 /min"], a:1, exp:"Adults breathe 12–20 times per minute at rest." },
+  { id:"v2",  mod:"Vital Signs", topic:"Respiratory Rate", type:"mc", diff:2, q:"Normal respiratory rate for a CHILD (1–12 yrs)?", o:["12–20 /min","15–30 /min","25–50 /min","40–60 /min"], a:1, exp:"Children breathe faster than adults: 15–30 /min." },
+  { id:"v3",  mod:"Vital Signs", topic:"Respiratory Rate", type:"mc", diff:2, q:"Normal respiratory rate for an INFANT?", o:["12–20 /min","15–30 /min","25–50 /min","40–60 /min"], a:2, exp:"Infants breathe 25–50 times per minute." },
+  { id:"v4",  mod:"Vital Signs", topic:"Respiratory Rate", type:"mc", diff:2, q:"Normal respiratory rate for a NEONATE?", o:["15–30 /min","25–50 /min","40–60 /min","60–80 /min"], a:2, exp:"Neonates have the highest RR: 40–60 /min." },
+  { id:"v5",  mod:"Vital Signs", topic:"Pulse Rate",       type:"mc", diff:1, q:"Normal pulse rate for an ADULT?", o:["40–60 /min","60–100 /min","80–120 /min","100–140 /min"], a:1, exp:"Adult normal HR is 60–100 beats per minute." },
+  { id:"v6",  mod:"Vital Signs", topic:"Pulse Rate",       type:"mc", diff:2, q:"Normal pulse rate for a CHILD?", o:["60–100 /min","80–120 /min","100–140 /min","140–160 /min"], a:1, exp:"Child normal HR is 80–120 beats per minute." },
+  { id:"v7",  mod:"Vital Signs", topic:"Pulse Rate",       type:"mc", diff:2, q:"Normal pulse rate for an INFANT?", o:["60–100 /min","80–120 /min","100–140 /min","140–160 /min"], a:2, exp:"Infant normal HR is 100–140 beats per minute." },
+  { id:"v8",  mod:"Vital Signs", topic:"Pulse Rate",       type:"mc", diff:2, q:"Normal pulse rate for a NEONATE?", o:["80–120 /min","100–140 /min","120–160 /min","140–160 /min"], a:3, exp:"Neonate normal HR is 140–160 beats per minute." },
+  { id:"v9",  mod:"Vital Signs", topic:"Pulse Rate",       type:"tf", diff:2, q:"The normal pulse rate for an infant is 80–120 per minute.", a:false, exp:"Infant normal HR is 100–140 /min. 80–120 is the child range." },
+  { id:"v10", mod:"Vital Signs", topic:"Blood Pressure",   type:"mc", diff:1, q:"Normal SYSTOLIC blood pressure for an adult?", o:["80–100 mmHg","100–140 mmHg","140–160 mmHg","160–180 mmHg"], a:1, exp:"Normal systolic BP: 100–140 mmHg." },
+  { id:"v11", mod:"Vital Signs", topic:"Blood Pressure",   type:"mc", diff:1, q:"Normal DIASTOLIC blood pressure for an adult?", o:["50–70 mmHg","70–90 mmHg","90–110 mmHg","110–130 mmHg"], a:1, exp:"Normal diastolic BP: 70–90 mmHg." },
+  { id:"v12", mod:"Vital Signs", topic:"Blood Pressure",   type:"tf", diff:1, q:"Normal diastolic blood pressure for an adult is 70–90 mmHg.", a:true, exp:"Correct — diastolic normal range is 70–90 mmHg." },
+  { id:"v13", mod:"Vital Signs", topic:"SpO2 & Temp",      type:"mc", diff:1, q:"What is the normal SpO2 level?", o:[">85%",">90%",">95%",">99%"], a:2, exp:"Normal SpO2 is greater than 95%." },
+  { id:"v14", mod:"Vital Signs", topic:"SpO2 & Temp",      type:"mc", diff:1, q:"Normal body temperature?", o:["36°C / 96.8°F","37°C / 98.6°F","38°C / 100.4°F","39°C / 102.2°F"], a:1, exp:"Normal body temp is 37°C / 98.6°F." },
+  { id:"v15", mod:"Vital Signs", topic:"Blood Sugar",      type:"mc", diff:2, q:"Normal random blood sugar for an ADULT?", o:["45–200 mg/dl","60–140 mg/dl","70–140 mg/dl","80–160 mg/dl"], a:2, exp:"Adult normal RBS: 70–140 mg/dl." },
+  { id:"v16", mod:"Vital Signs", topic:"Blood Sugar",      type:"mc", diff:2, q:"Normal random blood sugar for a NEONATE?", o:["30–100 mg/dl","45–200 mg/dl","70–140 mg/dl","60–140 mg/dl"], a:1, exp:"Neonate RBS normal range: 45–200 mg/dl — widest range." },
+  { id:"v17", mod:"Vital Signs", topic:"Blood Sugar",      type:"tf", diff:2, q:"Normal random blood sugar for children is 60–140 mg/dl.", a:true, exp:"Children: 60–140 mg/dl. Adults: 70–140 mg/dl." },
+  // ─── CPR ADULT ───────────────────────────────────────────────────────────
+  { id:"c1",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:1, q:"Which pulse is checked during ADULT CPR?", o:["Radial","Brachial","Femoral","Carotid"], a:3, exp:"Carotid pulse is checked in adults — it's the most accessible central pulse." },
+  { id:"c2",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:1, q:"Correct chest compression DEPTH for an adult?", o:["1 inch (2.5 cm)","1.5 inch (4 cm)","2 inch (5 cm)","2.4 inch (6 cm)"], a:3, exp:"Adult compression depth: 2.4 inches (6 cm)." },
+  { id:"c3",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:1, q:"Compression RATE for adult CPR?", o:["60–80 /min","80–100 /min","100–120 /min","120–140 /min"], a:2, exp:"Standard CPR rate for all ages: 100–120 compressions/min." },
+  { id:"c4",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:2, q:"Single rescuer adult CPR ratio (compressions:breaths)?", o:["15:2","30:1","30:2","5:1"], a:2, exp:"Single rescuer adult: 30 compressions to 2 breaths (5 cycles)." },
+  { id:"c5",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:1, q:"Compression TECHNIQUE for adult CPR?", o:["One Hand","Two Hands","Thumb Encircling","Two Fingers"], a:1, exp:"Two hands are used for adult chest compressions." },
+  { id:"c6",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:2, q:"Pulse recheck interval during adult CPR?", o:["1 minute","2 minutes","3 minutes","5 minutes"], a:1, exp:"Recheck pulse every 2 minutes during adult CPR." },
+  { id:"c7",  mod:"CPR", topic:"Adult CPR",            type:"tf", diff:1, q:"For adult CPR, compression rate is 100–120 per minute.", a:true, exp:"100–120 /min is the standard rate for all age groups." },
+  { id:"c8",  mod:"CPR", topic:"Adult CPR",            type:"mc", diff:3, q:"Two-rescuer adult CPR — how many cycles of 30:2?", o:["3 cycles","5 cycles","7 cycles","10 cycles"], a:1, exp:"Both single and two-rescuer adult CPR: 5 cycles of 30:2." },
+  // ─── CPR CHILD ───────────────────────────────────────────────────────────
+  { id:"c9",  mod:"CPR", topic:"Child CPR",            type:"mc", diff:1, q:"Age range defining a 'Child' for CPR?", o:["Birth–1 month","1 month–1 year","1–12 years","Above 12 years"], a:2, exp:"Child CPR applies to ages 1–12 years." },
+  { id:"c10", mod:"CPR", topic:"Child CPR",            type:"mc", diff:2, q:"Compression depth for a CHILD?", o:["1 inch (2.5 cm)","1.5 inch (4 cm)","2 inch (5 cm)","2.4 inch (6 cm)"], a:2, exp:"Child compression depth: 2 inches (5 cm)." },
+  { id:"c11", mod:"CPR", topic:"Child CPR",            type:"tf", diff:2, q:"Two-rescuer child CPR ratio is 30:2.", a:false, exp:"Two-rescuer child CPR is 15:2 (10 cycles). Single rescuer is 30:2." },
+  { id:"c12", mod:"CPR", topic:"Child CPR",            type:"mc", diff:2, q:"Compression technique for CHILD CPR?", o:["Two Hands","Single Hand","Thumb Encircling","Two Fingers"], a:1, exp:"Single hand technique is used for child CPR." },
+  { id:"c13", mod:"CPR", topic:"Child CPR",            type:"mc", diff:3, q:"Two-rescuer child CPR ratio is:", o:["30:2 (5 cycles)","15:2 (10 cycles)","15:2 (5 cycles)","30:2 (10 cycles)"], a:1, exp:"Two-rescuer child CPR: 15:2 for 10 cycles." },
+  // ─── CPR INFANT & NEONATE ────────────────────────────────────────────────
+  { id:"c14", mod:"CPR", topic:"Infant & Neonate CPR", type:"mc", diff:2, q:"Which pulse is checked during INFANT CPR?", o:["Carotid","Femoral","Brachial","Radial"], a:2, exp:"Brachial pulse is used for infants — carotid is hard to palpate." },
+  { id:"c15", mod:"CPR", topic:"Infant & Neonate CPR", type:"mc", diff:2, q:"Neonate CPR compression:ventilation ratio?", o:["30:2","15:2","3:1","5:1"], a:2, exp:"Neonate CPR uses a 3:1 ratio (90 compressions : 30 breaths/min)." },
+  { id:"c16", mod:"CPR", topic:"Infant & Neonate CPR", type:"mc", diff:2, q:"Compression depth for an INFANT?", o:["0.5 inch","1 inch (2.5 cm)","1.5 inch (4 cm)","2 inch (5 cm)"], a:2, exp:"Infant compression depth: 1.5 inches (4 cm)." },
+  { id:"c17", mod:"CPR", topic:"Infant & Neonate CPR", type:"mc", diff:3, q:"Compression technique used for INFANT CPR?", o:["Two Hands","Single Hand","Two Fingers","Thumb Encircling"], a:3, exp:"Thumb encircling (both thumbs on sternum, hands around chest) for infant." },
+  { id:"c18", mod:"CPR", topic:"Infant & Neonate CPR", type:"tf", diff:2, q:"Neonate pulse is rechecked after 1 minute.", a:true, exp:"Neonate: recheck after 1 minute. All others: 2 minutes." },
+  { id:"c19", mod:"CPR", topic:"Infant & Neonate CPR", type:"tf", diff:1, q:"A neonate is defined as birth to 1 month of age.", a:true, exp:"Neonate = birth to 1 month. Infant = 1 month to 1 year." },
+  { id:"c20", mod:"CPR", topic:"Infant & Neonate CPR", type:"mc", diff:3, q:"In neonate CPR, the target is approximately:", o:["30 compressions + 10 breaths /min","60 compressions + 20 breaths /min","90 compressions + 30 breaths /min","120 compressions + 40 breaths /min"], a:2, exp:"Neonate: 3:1 ratio = 90 compressions + 30 breaths per minute." },
+  // ─── AIRWAY ASSESSMENT ───────────────────────────────────────────────────
+  { id:"a1",  mod:"Airway & Breathing", topic:"Airway Assessment",          type:"mc", diff:1, q:"Chest wall movement WITHOUT sound indicates?", o:["Partial obstruction","Complete obstruction","Airway patent","Stridor"], a:2, exp:"Movement without sound = patent (open) airway." },
+  { id:"a2",  mod:"Airway & Breathing", topic:"Airway Assessment",          type:"mc", diff:1, q:"Snoring, gurgling, stridor and wheezing indicate:", o:["Patent airway","Complete obstruction","Partial airway obstruction","Apnea"], a:2, exp:"Noisy breathing = partial obstruction. No movement = complete obstruction." },
+  { id:"a3",  mod:"Airway & Breathing", topic:"Airway Assessment",          type:"tf", diff:2, q:"Chest wall movement with NO sound = complete obstruction.", a:false, exp:"No movement at all = complete obstruction. Movement without sound = patent." },
+  { id:"a4",  mod:"Airway & Breathing", topic:"Airway Assessment",          type:"mc", diff:1, q:"THREE main causes of airway obstruction?", o:["Tongue, secretion, foreign body","Blood, vomit, trauma","Tongue, BP, secretion","Foreign body, shock, trauma"], a:0, exp:"The tongue is the #1 cause, followed by secretions and foreign bodies." },
+  // ─── OPEN AIRWAY ─────────────────────────────────────────────────────────
+  { id:"a5",  mod:"Airway & Breathing", topic:"Open Airway",                type:"mc", diff:1, q:"Airway opening technique for NON-TRAUMA patient?", o:["Jaw Thrust","Sniffing Position only","Head-Tilt Chin-Lift","Finger Sweep"], a:2, exp:"Head-Tilt Chin-Lift is standard for non-trauma patients." },
+  { id:"a6",  mod:"Airway & Breathing", topic:"Open Airway",                type:"mc", diff:1, q:"Airway technique for SUSPECTED TRAUMA patient?", o:["Head-Tilt Chin-Lift","Jaw Thrust","Sniffing Position","Left Lateral Position"], a:1, exp:"Jaw Thrust avoids neck movement — used when spinal injury is suspected." },
+  { id:"a7",  mod:"Airway & Breathing", topic:"Open Airway",                type:"tf", diff:2, q:"Sniffing Position is used for pediatric non-trauma airway opening.", a:true, exp:"Sniffing position (Head-Tilt Chin-Lift variant) is used for pediatric patients." },
+  // ─── SUCTION ─────────────────────────────────────────────────────────────
+  { id:"a8",  mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:2, q:"Suction pressure for an ADULT?", o:["60 mmHg","80–100 mmHg","100–120 mmHg","120–140 mmHg"], a:2, exp:"Adult suction pressure: 100–120 mmHg for max 15 seconds." },
+  { id:"a9",  mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:2, q:"Maximum suctioning time for a CHILD?", o:["3 sec","5 sec","10 sec","15 sec"], a:2, exp:"Child: 80–100 mmHg for max 10 seconds." },
+  { id:"a10", mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:2, q:"Suction device used for a NEWBORN?", o:["Yankauer","Regular catheter","Mucus Extractor","Bulb syringe"], a:2, exp:"Newborns require a Mucus Extractor for gentle suctioning (3 seconds max)." },
+  { id:"a11", mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:2, q:"Maximum suctioning time for an INFANT?", o:["3 sec","5 sec","10 sec","15 sec"], a:1, exp:"Infant: 60 mmHg for max 5 seconds." },
+  { id:"a12", mod:"Airway & Breathing", topic:"Suction",                    type:"tf", diff:2, q:"Suctioning may cause bradycardia in children.", a:true, exp:"Vagal stimulation during suctioning can cause bradycardia in children." },
+  { id:"a13", mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:3, q:"Which is NOT a complication of suctioning?", o:["Hypoxia","Soft tissue damage","Bradycardia in children","Hypertension"], a:3, exp:"Complications: Hypoxia, bradycardia, soft tissue damage/bleeding. Not hypertension." },
+  { id:"a14", mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:2, q:"Left lateral position is used for:", o:["Foreign body","Trauma patients","Continuous vomiting/secretions","Apnea"], a:2, exp:"Left lateral (recovery) position prevents aspiration during continuous vomiting." },
+  { id:"a15", mod:"Airway & Breathing", topic:"Suction",                    type:"mc", diff:3, q:"What suction pressure is used for an INFANT?", o:["100–120 mmHg","80–100 mmHg","60 mmHg","Mucus extractor only"], a:2, exp:"Infant suction pressure is 60 mmHg for 5 seconds maximum." },
+  // ─── OPA ─────────────────────────────────────────────────────────────────
+  { id:"a16", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:1, q:"OPA is INDICATED for:", o:["Responsive patient","Unresponsive WITHOUT gag reflex","Unresponsive WITH gag reflex","Facial trauma"], a:1, exp:"OPA lifts tongue — only safe without a gag reflex." },
+  { id:"a17", mod:"Airway & Breathing", topic:"OPA",                        type:"tf", diff:1, q:"OPA is contraindicated in unresponsive patients WITH a gag reflex.", a:true, exp:"Gag reflex + OPA = vomiting and aspiration risk. Use NPA instead." },
+  { id:"a18", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:2, q:"OPA size & color for a NEONATE?", o:["Size 0 – Black","Size 1 – White","Size 00 – White/Blue","Size 2 – Green"], a:2, exp:"Neonate OPA: Size 00, White/Blue color." },
+  { id:"a19", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:2, q:"OPA size & color for an INFANT?", o:["Size 00 – White/Blue","Size 0 – Black","Size 1 – White","Size 2 – Green"], a:1, exp:"Infant OPA: Size 0, Black color." },
+  { id:"a20", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:2, q:"OPA size & color for a standard ADULT?", o:["Size 1 – White","Size 2 – Green","Size 3 – Orange/Yellow","Size 4 – Red"], a:1, exp:"Adult OPA: Size 2, Green color." },
+  { id:"a21", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:3, q:"OPA size & color for a CHILD?", o:["Size 00 – White/Blue","Size 0 – Black","Size 1 – White","Size 2 – Green"], a:2, exp:"Child OPA: Size 1, White color." },
+  { id:"a22", mod:"Airway & Breathing", topic:"OPA",                        type:"mc", diff:3, q:"OPA Size 4 (Red) is used for which patient?", o:["Neonate","Infant","Adult","Very Big Adult"], a:3, exp:"Size 4 Red = Very Big Adult. Size 3 Orange/Yellow = Big Adult." },
+  // ─── NPA ─────────────────────────────────────────────────────────────────
+  { id:"a23", mod:"Airway & Breathing", topic:"NPA",                        type:"mc", diff:2, q:"NPA is INDICATED for:", o:["Unresponsive without gag reflex","Unresponsive WITH gag reflex / altered mental status","Newborn with distress","Facial fracture"], a:1, exp:"NPA is for patients with gag reflex or altered mental status — safer than OPA." },
+  { id:"a24", mod:"Airway & Breathing", topic:"NPA",                        type:"tf", diff:2, q:"Base of skull fracture is a contraindication for NPA.", a:true, exp:"Risk of inserting NPA into the cranial cavity via the fracture." },
+  { id:"a25", mod:"Airway & Breathing", topic:"NPA",                        type:"tf", diff:1, q:"Facial trauma is a contraindication for NPA.", a:true, exp:"Facial trauma, skull fracture, and nose bleeding all contraindicate NPA." },
+  { id:"a26", mod:"Airway & Breathing", topic:"NPA",                        type:"mc", diff:3, q:"Sign indicating base of skull fracture (contraindicates NPA)?", o:["Cyanosis","Raccoon's eye / Battle's sign","Bradycardia","Stridor"], a:1, exp:"Raccoon's eyes (periorbital bruising) and Battle's sign (mastoid bruising) = skull fracture." },
+  // ─── OXYGENATION VS VENTILATION ──────────────────────────────────────────
+  { id:"a27", mod:"Airway & Breathing", topic:"Oxygenation vs Ventilation", type:"mc", diff:2, q:"RR < 8 OR > 30 br/min requires:", o:["Oxygenation only","Ventilation","Simple face mask","Nasal cannula"], a:1, exp:"RR outside 8–30 = inadequate breathing → positive pressure ventilation needed." },
+  { id:"a28", mod:"Airway & Breathing", topic:"Oxygenation vs Ventilation", type:"mc", diff:2, q:"RR of 8–30 br/min requires:", o:["Ventilation","CPR","Oxygenation","Intubation"], a:2, exp:"Normal-ish RR → supplemental oxygenation is sufficient." },
+  { id:"a29", mod:"Airway & Breathing", topic:"Oxygenation vs Ventilation", type:"mc", diff:2, q:"CYANOSIS skin color → the patient needs:", o:["Oxygenation","Ventilation","Suction only","Left lateral"], a:1, exp:"Cyanosis = severe hypoxia → ventilation required." },
+  { id:"a30", mod:"Airway & Breathing", topic:"Oxygenation vs Ventilation", type:"tf", diff:2, q:"SpO2 < 85% in a verbal/painful/unresponsive patient requires VENTILATION.", a:true, exp:"Unconscious + SpO2 <85% = ventilation. Alert + SpO2 <85% = oxygenation." },
+  { id:"a31", mod:"Airway & Breathing", topic:"Oxygenation vs Ventilation", type:"mc", diff:3, q:"SpO2 < 85% with an ALERT patient requires:", o:["Ventilation","CPR","Oxygenation","No intervention"], a:2, exp:"Alert patient can protect airway — high-flow oxygenation is appropriate." },
+  // ─── BVM VENTILATION ─────────────────────────────────────────────────────
+  { id:"a32", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:1, q:"BVM oxygen flow rate?", o:["5 L/min","10 L/min","15 L/min","20 L/min"], a:2, exp:"BVM is connected to 15 L/min O2 to ensure near-100% oxygen delivery." },
+  { id:"a33", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:1, q:"Ventilation rate for ADULT using BVM?", o:["6–8 br/min","10–12 br/min","15–20 br/min","40–60 br/min"], a:1, exp:"Adults: 10–12 breaths/min. Remember: Squeeze-1001-1002-1003-1004-1005-Squeeze." },
+  { id:"a34", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:2, q:"Ventilation rate for CHILD/INFANT using BVM?", o:["10–12 br/min","15–20 br/min","20–30 br/min","40–60 br/min"], a:1, exp:"Child/Infant: 15–20 breaths/min. Squeeze-1001-1002-1003-Squeeze." },
+  { id:"a35", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:2, q:"Ventilation rate for NEONATE using BVM?", o:["10–12 br/min","15–20 br/min","20–30 br/min","40–60 br/min"], a:3, exp:"Neonate: 40–60 breaths/min. Squeeze-2-3-Squeeze rhythm." },
+  { id:"a36", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"tf", diff:1, q:"Adequate BVM ventilation is confirmed when chest rises and falls with each breath.", a:true, exp:"Visible chest rise + fall is the primary sign of adequate ventilation." },
+  { id:"a37", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:2, q:"Self-inflating bag capacity for ADULT?", o:["250 ml","500 ml","1000 ml","1500 ml"], a:3, exp:"Adult BVM: 1500 ml bag, 2600 ml reservoir bag." },
+  { id:"a38", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:2, q:"Sign of INADEQUATE ventilation?", o:["Chest rises with ventilation","Heart rate normalizes","Cyanosis present or worsens","Skin color becomes normal"], a:2, exp:"Persistent or worsening cyanosis = ventilation is inadequate." },
+  { id:"a39", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:2, q:"First corrective action for poor chest rise during ventilation?", o:["Increase O2 flow","Reposition the head","Switch to NPA","Call for backup"], a:1, exp:"Reposition first — most poor chest rise is due to airway alignment." },
+  { id:"a40", mod:"Airway & Breathing", topic:"BVM Ventilation",            type:"mc", diff:3, q:"What does AMBU stand for?", o:["Airway Manual Breathing Unit","Artificial Manual Breathing Unit","Assisted Manual Breathing Upgrade","Advanced Manual Breathing Unit"], a:1, exp:"AMBU = Artificial Manual Breathing Unit (another name for BVM)." },
+  // ─── OXYGEN DEVICES ──────────────────────────────────────────────────────
+  { id:"a41", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:1, q:"Nasal Cannula is used for which level of respiratory distress?", o:["Severe","Moderate","Mild","Cardiac arrest"], a:2, exp:"Nasal cannula = mild distress, SpO2 >90%, patient can speak normally." },
+  { id:"a42", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:2, q:"Nasal Cannula O2 delivery range?", o:["10–20%","24–44%","35–60%","Up to 90%"], a:1, exp:"Nasal cannula delivers 24–44% O2 at 1–6 L/min." },
+  { id:"a43", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:1, q:"Flow rate for Nasal Cannula?", o:["1–6 L/min","6–10 L/min","10–15 L/min","15–20 L/min"], a:0, exp:"Nasal cannula: 1–6 L/min. Higher flow causes mucosal drying." },
+  { id:"a44", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:2, q:"Simple Face Mask O2 delivery range?", o:["24–44%","35–60%","Up to 90%","100%"], a:1, exp:"Simple face mask: 35–60% O2 at 6–10 L/min." },
+  { id:"a45", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:2, q:"Simple Face Mask is used for which level of distress?", o:["Mild","Moderate","Severe","Cardiac arrest"], a:1, exp:"Moderate distress, SpO2 <90%, unable to speak in full sentences." },
+  { id:"a46", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:2, q:"Non-Rebreather Mask (NRM) delivers up to?", o:["44%","60%","75%","90%"], a:3, exp:"NRM: up to 90% O2 at 10–15 L/min." },
+  { id:"a47", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"tf", diff:1, q:"Non-Rebreather Mask is set at 10–15 L/min.", a:true, exp:"NRM requires 10–15 L/min to keep the reservoir bag inflated." },
+  { id:"a48", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:3, q:"NRM is used when SpO2 is:", o:[">90% with mild distress","85–90% moderate distress","Below 85% with patient CONSCIOUS","Below 85% unconscious"], a:2, exp:"NRM for conscious patients with SpO2 <85%. Unconscious <85% needs BVM ventilation." },
+  { id:"a49", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:3, q:"Arrange these O2 devices from lowest to highest O2 delivery:", o:["NRM → Simple Mask → Nasal Cannula","Nasal Cannula → Simple Mask → NRM","Simple Mask → Nasal Cannula → NRM","NRM → Nasal Cannula → Simple Mask"], a:1, exp:"Nasal Cannula (24–44%) → Simple Mask (35–60%) → NRM (up to 90%)." },
+  { id:"a50", mod:"Airway & Breathing", topic:"Oxygen Devices",             type:"mc", diff:2, q:"Which O2 device is used when the patient is unable to speak in full sentences?", o:["Nasal Cannula","Simple Face Mask","Non-Rebreather Mask","BVM"], a:1, exp:"Unable to speak in full sentences = moderate distress → Simple Face Mask." },
+
+  // ─── TRAUMA ASSESSMENT ───────────────────────────────────────────────────
+  { id:"t1",  mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:1, q:"What does BSI stand for in Scene Size-up?", o:["Basic Safety Intervention","Body Substance Isolation","Biological Scene Inspection","Basic Scene Investigation"], a:1, exp:"BSI = Body Substance Isolation — personal protective equipment worn before patient contact." },
+  { id:"t2",  mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:1, q:"Which is assessed during Scene Size-up?", o:["Blood pressure","SpO2","Mechanism of Injury (MOI)","Pupil reaction"], a:2, exp:"Scene Size-up includes BSI, scene safety, number of patients, additional resources, and MOI." },
+  { id:"t3",  mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"tf", diff:1, q:"C-collar and spine board are prepared during Pre-Arrival Preparation.", a:true, exp:"Pre-arrival prep includes CAB equipment, C-collar, spine board, protocol review, and reassurance." },
+  { id:"t4",  mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:2, q:"What does MOI stand for?", o:["Method of Intervention","Mechanism of Injury","Mode of Illness","Management of Injuries"], a:1, exp:"MOI = Mechanism of Injury — how the trauma occurred guides assessment priorities." },
+  { id:"t5",  mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:2, q:"Which is NOT listed in Pre-Arrival Preparation for trauma?", o:["C-collar","Spine board","CAB equipment","Defibrillator"], a:3, exp:"Pre-arrival lists CAB equipment, C-collar, spine board. Defibrillator is for cardiac events." },
+  { id:"t6",  mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:1, q:"In GRC-ABC, what does 'G' stand for?", o:["General Impression","Get vitals","Guard airway","Generate response"], a:0, exp:"G = General Impression: Age, Gender, Height, Weight, Activity, Position, Manual C-spine immobilization." },
+  { id:"t7",  mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:1, q:"What does AVPU stand for?", o:["Airway, Ventilation, Perfusion, Urgency","Alert, Verbal, Pain, Unresponsive","Assess, Ventilate, Position, Unload","Alert, Volume, Pressure, Unresponsive"], a:1, exp:"AVPU = Alert, Verbal response, Pain response, Unresponsive — determines level of consciousness." },
+  { id:"t8",  mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"tf", diff:1, q:"Manual C-spine immobilization is initiated during the General Impression (G) step.", a:true, exp:"Manual C-spine immobilization is part of G in GRC-ABC to protect the spinal cord early." },
+  { id:"t9",  mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Which is a Major Chest Injury in the Primary Survey?", o:["Pneumonia","Flail Chest","Haemorrhoids","Spinal stenosis"], a:1, exp:"Major Chest Injuries: Flail Chest, Open Pneumothorax, Impaled Object." },
+  { id:"t10", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Major bleeding in trauma is caused by all EXCEPT:", o:["Open fracture","Crush injury","Amputation","Simple bruising"], a:3, exp:"Major bleeding: blood vessel bleeding, open fracture, crush injury, amputation. Simple bruising is minor." },
+  { id:"t11", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"In C-Circulation, which pulse is checked to assess perfusion?", o:["Carotid pulse","Femoral pulse","Radial pulse","Brachial pulse"], a:2, exp:"CRT and Radial Pulse are checked in C-Circulation to assess perfusion status." },
+  { id:"t12", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"CRT > 2 seconds with pulse > 100 or < 60 indicates:", o:["Normal perfusion","Major bleeding only","Poor perfusion","Adequate circulation"], a:2, exp:"CRT >2s + abnormal pulse = Poor Perfusion → requires immediate intervention." },
+  { id:"t13", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Adequate breathing in trauma = RR between:", o:["6–10 breaths/min","10–30 breaths/min","20–40 breaths/min","30–50 breaths/min"], a:1, exp:"Adequate RR for trauma: 10–30 breaths/min. Outside this range = inadequate → BVM ventilation." },
+  { id:"t14", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Absent chest rise in trauma requires:", o:["Nasal cannula only","Start BVM ventilation","Apply C-collar only","Log roll immediately"], a:1, exp:"Absent chest rise = no breathing → Start BVM ventilation immediately." },
+  { id:"t15", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:3, q:"An unresponsive trauma patient with no pulse needs:", o:["Oxygen via NRM","Log roll","BLS Protocol (CPR)","IV fluids first"], a:2, exp:"Unresponsive + no carotid pulse → Call 108, get AED, start BLS Protocol." },
+  { id:"t16", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:1, q:"DCAP BTLS stands for:", o:["Deformity, Contusions, Abrasions, Punctures, Burns, Tenderness, Lacerations, Swelling","Damage, Cuts, Abscesses, Pain, Bleeding, Trauma, Lesions, Soreness","Deformity, Compression, Abrasions, Pain, Burns, Tenderness, Lacerations, Swelling","Damage, Contusions, Abrasions, Punctures, Bruising, Tenderness, Lacerations, Swelling"], a:0, exp:"DCAP BTLS: Deformity, Contusions, Abrasions, Punctures, Burns, Tenderness, Lacerations, Swelling." },
+  { id:"t17", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:2, q:"How many straps are used in spinal packaging?", o:["3","5","7","9"], a:2, exp:"Spinal packaging requires 7 straps with the spine board." },
+  { id:"t18", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:3, q:"Which stretcher is used for pelvic fracture or bilateral femur fracture?", o:["Wheeled stretcher","Scoop stretcher","Basket stretcher","Spine board only"], a:1, exp:"Scoop stretcher minimizes movement for pelvic fracture and bilateral femur fracture." },
+  { id:"t19", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"tf", diff:2, q:"Log roll and spinal packaging are completed BEFORE shifting the patient to the ambulance.", a:true, exp:"Log roll → DCAP BTLS → spinal packaging → THEN shift to ambulance." },
+  { id:"t20", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:2, q:"Pulse > 100 or < 60 in the ambulance requires:", o:["Oxygenation","IV Fluids per ERCP","Place an IV line","Dextrose"], a:2, exp:"Abnormal pulse → Place an IV line for vascular access." },
+  { id:"t21", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:2, q:"Hypotension in the ambulance is treated with:", o:["Nasal cannula O2","IV Fluids per ERCP advice","Dextrose only","Suction"], a:1, exp:"Hypotension → IV Fluids as per ERCP Advice to restore blood pressure." },
+  { id:"t22", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:2, q:"Hypo/Hyperglycemia in the ambulance is treated with:", o:["IV Fluids","Oxygenation","Dextrose/NS per ERCP advice","IV only"], a:2, exp:"Blood sugar abnormality → Dextrose or NS as per ERCP Advice." },
+  { id:"t23", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:1, q:"What does SAMPLE stand for?", o:["Signs, Allergies, Medications, Past history, Last meal, Events","Symptoms, Allergy, Medical history, Pain, Last intake, Events","Signs, Assess, Medications, Pain, Lab results, Events","Symptoms, Allergies, Medications, Past history, Last meal, Events"], a:3, exp:"SAMPLE: Symptoms & Signs, Allergies, Medications, Past medical history, Last meal, Events." },
+  { id:"t24", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:1, q:"OPQRST stands for:", o:["Onset, Pain, Quality, Region, Severity, Time","Onset, Provocation, Quality, Region, Severity, Time","Origin, Pain, Quality, Radiation, Severity, Type","Onset, Palliation, Quality, Region, Signs, Time"], a:1, exp:"OPQRST: Onset, Provocation/Palliation, Quality, Region/Radiation, Severity, Time." },
+  { id:"t25", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'P' in OPQRST (Provocation) refers to:", o:["Patient's past history","What makes pain better or worse","Pulse rate","Position of patient"], a:1, exp:"P = Provocation/Palliation — what increases or decreases the pain/complaint." },
+  { id:"t26", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'Q' in OPQRST (Quality) refers to:", o:["Severity on 1–10 scale","Nature of pain (sharp, dull, burning)","When pain started","Where pain radiates"], a:1, exp:"Q = Quality/character of pain: sharp, dull, burning, squeezing, throbbing, or crushing." },
+  { id:"t27", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'L' in SAMPLE refers to:", o:["Level of consciousness","Location of injury","Last meal (last oral intake)","Lab results"], a:2, exp:"L = Last meal — what and when was the patient's last oral intake." },
+  { id:"t28", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"tf", diff:2, q:"'E' in SAMPLE stands for Events leading up to the illness or injury.", a:true, exp:"E = Events — what was the patient doing when the complaint started." },
+  { id:"t29", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:1, q:"An ALERT patient in the Secondary Survey undergoes:", o:["Rapid Assessment (head-to-toe)","Focused Assessment","OPQRST only","Log roll"], a:1, exp:"Alert → Focused Assessment. V/P/U → Rapid Assessment (head-to-toe)." },
+  { id:"t30", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:1, q:"A V/P/U patient in the Secondary Survey undergoes:", o:["Focused Assessment","SAMPLE History only","Rapid Assessment (head-to-toe)","Ongoing Assessment only"], a:2, exp:"V/P/U (Verbal/Pain/Unresponsive) → Rapid Assessment (head-to-toe) in 60–90 seconds." },
+  { id:"t31", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"tf", diff:1, q:"Rapid Trauma Assessment should be completed in 60–90 seconds.", a:true, exp:"Rapid Trauma Assessment is a brief head-to-toe exam completed in 60–90 seconds." },
+  { id:"t32", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:2, q:"TIC in trauma assessment stands for:", o:["Temperature, Inflammation, Contusion","Tenderness, Instability, Crepitus","Trauma, Inspection, Circulation","Tenderness, Ischemia, Compression"], a:1, exp:"TIC = Tenderness, Instability, Crepitus — assessed during palpation of each body region." },
+  { id:"t33", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:2, q:"PMS in extremity assessment stands for:", o:["Pain, Movement, Swelling","Pulse, Motor, Sensation","Position, Mechanism, Stability","Palpation, Movement, Signs"], a:1, exp:"PMS = Pulse, Motor, Sensation — checked for all extremities to assess neurovascular status." },
+  { id:"t34", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Raccoon's eyes and Battle's sign indicate:", o:["Open pneumothorax","Tension pneumothorax","Base of skull fracture","Flail chest"], a:2, exp:"Raccoon's eyes + Battle's sign = Base of Skull Fracture — contraindicate NPA insertion." },
+  { id:"t35", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Tracheal deviation from midline suggests:", o:["Flail chest","Tension pneumothorax","Abdominal evisceration","Pelvic fracture"], a:1, exp:"Tracheal deviation away from midline indicates Tension Pneumothorax." },
+  { id:"t36", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Jugular vein distension (JVD) may indicate:", o:["Open pneumothorax","Base of skull fracture","Tension pneumothorax or cardiac tamponade","Flail chest"], a:2, exp:"JVD = Tension Pneumothorax OR Cardiac Tamponade — both raise intrathoracic pressure." },
+  { id:"t37", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Paradoxical chest movement indicates:", o:["Open pneumothorax","Flail Chest","Tension pneumothorax","Cardiac tamponade"], a:1, exp:"Paradoxical movement (segment moves opposite to chest wall) = Flail Chest → bulky dressing." },
+  { id:"t38", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Treatment for Open Pneumothorax (air-sucking chest wound)?", o:["Bulky dressing","Occlusive dressing only","Three-way seal dressing","Sterile wet dressing"], a:2, exp:"Open Pneumothorax (red air bubbles at wound) → Three-way seal dressing (sealed on 3 sides)." },
+  { id:"t39", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Abdominal evisceration is treated with:", o:["Dry sterile dressing","Occlusive dressing","Sterile WET dressing","Three-way seal dressing"], a:2, exp:"Evisceration (organs outside abdomen) → Sterile WET dressing to keep organs moist." },
+  { id:"t40", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"A dull sound on chest percussion indicates:", o:["Air collection (Pneumothorax)","Normal lung tissue","Blood/fluid collection","Bowel sounds"], a:2, exp:"Dull = blood/fluid (Haemothorax). Drum/hyperresonant = air collection (Pneumothorax)." },
+  { id:"t41", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"tf", diff:2, q:"A drum sound on percussion indicates air collection in the chest.", a:true, exp:"Drum (hyperresonant) sound = air/Pneumothorax. Dull sound = blood/fluid/Haemothorax." },
+  { id:"t42", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"The abdomen is divided into how many quadrants for palpation?", o:["2","3","4","6"], a:2, exp:"Abdomen is divided into 4 quadrants for systematic palpation during rapid assessment." },
+  { id:"t43", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Positive pelvic compression test leads to:", o:["Log roll immediately","Apply Pelvic Binder","Place IV line","Spinal packaging only"], a:1, exp:"Positive pelvic compression (inward and downward) → Apply Pelvic Binder." },
+  { id:"t44", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"tf", diff:3, q:"If pelvic instability is found, the test must NOT be repeated.", a:true, exp:"Repeating pelvic palpation when instability is detected can worsen internal hemorrhage." },
+  { id:"t45", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Peripheral pulse for the LOWER extremity is checked at:", o:["Radial and Ulnar","Brachial and Radial","Dorsalis Pedis and Posterior Tibial","Femoral and Popliteal"], a:2, exp:"Lower extremity: Dorsalis Pedis + Posterior Tibial. Upper extremity: Radial pulse." },
+  { id:"t46", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"A penetrating abdominal wound should be covered with:", o:["Sterile wet dressing","Bulky dressing","Occlusive dressing","Three-way seal dressing"], a:2, exp:"Abdominal penetration → Occlusive dressing to prevent further contamination." },
+  { id:"t47", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"CSF/blood from ear or nose + Raccoon's eyes indicates:", o:["Open pneumothorax","Tension pneumothorax","Base of skull fracture","Facial trauma only"], a:2, exp:"CSF or blood from ear/nose + periorbital/mastoid bruising = Base of Skull Fracture." },
+  { id:"t48", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:1, q:"What is checked during Ongoing/Reassessment?", o:["MOI only","Scene safety","Level of consciousness, Circulation, Airway, Breathing","Number of patients"], a:2, exp:"Ongoing Assessment: LOC, Circulation, Airway, Breathing + Repeat Vitals + Check interventions." },
+  { id:"t49", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"tf", diff:1, q:"IV line and oxygen supply are checked as part of the Ongoing Assessment.", a:true, exp:"Ongoing Assessment checks interventions: IV line, Oxygen, plus repeat vitals and LOC." },
+  { id:"t50", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:2, q:"The correct Trauma Assessment sequence is:", o:["Primary Survey → Scene Size-up → History → Secondary Survey","Pre-Arrival → Scene Size-up → Primary Survey → Log Roll → History/Vitals → Secondary Survey → Ongoing Assessment","Scene Size-up → Primary Survey → Secondary Survey → Pre-Arrival","Primary Survey → Pre-Arrival → Scene Size-up → Ongoing Assessment"], a:1, exp:"Correct: Pre-Arrival Prep → Scene Size-up → Primary Survey (GRC-ABC) → Log Roll → Vitals/History → Secondary Survey → Ongoing Assessment → Admission & Documentation." },
+
+  { id:"t51", mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:1, q:"What is the FIRST step in Trauma Patient Assessment sequence?", o:["Scene Size-up","Primary Survey","Pre-Arrival Preparation","Log Roll"], a:2, exp:"Pre-Arrival Preparation is the very first step — think about the case, anticipate complications, prepare equipment." },
+  { id:"t52", mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:2, q:"How many components are assessed during Scene Size-up?", o:["3","4","5","6"], a:2, exp:"5 components: BSI/PPE, Scene Safety, Number of Patients, Additional Resources, MOI/Nature of Illness." },
+  { id:"t53", mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"tf",  diff:1, q:"Scene safety is assessed BEFORE putting on personal protective equipment (BSI).", a:false, exp:"BSI/PPE must come FIRST in Scene Size-up, before assessing scene safety." },
+  { id:"t54", mod:"Trauma Assessment", topic:"Pre-Arrival & Scene Size-up",     type:"mc", diff:3, q:"Why is anticipating complications part of Pre-Arrival Preparation?", o:["To delay response","To prepare the right equipment and protocols before arriving","To avoid scene entry","To assess MOI remotely"], a:1, exp:"Anticipating complications allows the team to prepare the right equipment, medicines, and review protocols before arrival." },
+
+  { id:"t55", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:1, q:"The order of the Primary Survey in Trauma is:", o:["ABC-GRC","GRC-ABC","CAB-GRC","GRC-CAB"], a:1, exp:"Trauma Primary Survey follows GRC-ABC: General impression, Response, Circulation, Airway, Breathing, Circulation." },
+  { id:"t56", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Which of these is part of the General Impression (G) step?", o:["Measure blood pressure","Check SpO2","Note patient's age and gender","Auscultate breath sounds"], a:2, exp:"General Impression: Age, Gender, Height, Weight, Activity, Position, Manual C-spine immobilization — no equipment yet." },
+  { id:"t57", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"In an UNRESPONSIVE trauma patient — what is the first action after noting unresponsiveness?", o:["Check radial pulse","Start CPR","Call 108 and get AED","Log roll the patient"], a:2, exp:"Unresponsive → Call 108 & Get AED → Check Carotid Pulse → if absent → BLS Protocol." },
+  { id:"t58", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"tf",  diff:2, q:"In a responsive trauma patient (Alert/Verbal/Pain), you check for major bleeding BEFORE checking the airway.", a:true, exp:"GRC-ABC sequence: Circulation (C) — check major bleeding — comes BEFORE Airway (A) in trauma." },
+  { id:"t59", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:2, q:"Abdominal Evisceration is classified as which type of major injury?", o:["Major bleeding","Major chest injury","Major abdominal injury","Spinal injury"], a:2, exp:"Evisceration (organs outside abdomen) is listed as a major abdominal injury in the GRC-ABC circulation note." },
+  { id:"t60", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:3, q:"An Impaled Object in the chest is classified as:", o:["Major bleeding only","Major chest injury","Abdominal injury","Spinal injury"], a:1, exp:"Major Chest Injuries: Flail Chest, Open Pneumothorax, Impaled Object." },
+  { id:"t61", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"mc", diff:3, q:"After applying a cervical collar, an ALERT trauma patient's airway is assessed for:", o:["Basic airway management","Patency then breathing","Jaw thrust only","BVM immediately"], a:1, exp:"Alert → Airway Patency → Breathing. V/P/U → Basic Airway Management (Open, Clear, Maintain)." },
+  { id:"t62", mod:"Trauma Assessment", topic:"Primary Survey GRC-ABC",          type:"tf",  diff:2, q:"Cervical collar is applied during the Airway (A) step of GRC-ABC.", a:true, exp:"Cervical collar application is part of the Airway step (A) in the primary survey." },
+
+  { id:"t63", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:1, q:"What is assessed on the patient's BACK during Log Roll?", o:["SpO2 and pulse","DCAP BTLS","OPQRST history","GCS score"], a:1, exp:"Log Roll assesses the back for DCAP BTLS: Deformity, Contusions, Abrasions, Punctures, Burns, Tenderness, Lacerations, Swelling." },
+  { id:"t64", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:2, q:"After the Log Roll and spinal packaging, the next step is:", o:["Take history","Secondary survey","Shift the patient to ambulance","Apply pelvic binder"], a:2, exp:"After Log Roll → spinal packaging → SHIFT patient to ambulance." },
+  { id:"t65", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"tf",  diff:2, q:"A scoop stretcher is used instead of the spine board for pelvic and bilateral femur fractures.", a:true, exp:"Scoop stretcher minimizes pelvic and femur movement. Spine board is standard spinal packaging." },
+  { id:"t66", mod:"Trauma Assessment", topic:"Log Roll & Packaging",            type:"mc", diff:3, q:"TIC stands for what in trauma palpation assessment?", o:["Trauma, Inspection, Circulation","Temperature, Ischemia, Contusion","Tenderness, Instability, Crepitus","Tissue, Integrity, Compression"], a:2, exp:"TIC = Tenderness, Instability, Crepitus — assessed during palpation at every body region." },
+
+  { id:"t67", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:1, q:"In the ambulance, vitals include all of these EXCEPT:", o:["Pulse","Respiratory Rate","GCS score","Blood Pressure"], a:2, exp:"In-ambulance vitals: Pulse, RR, BP, SpO2, and if necessary CBG. GCS is part of LOC assessment, not listed in the vitals table." },
+  { id:"t68", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:2, q:"Mild/Moderate/Severe SpO2 abnormality in the ambulance requires:", o:["IV fluids","Dextrose","Oxygenation/Ventilation","Place IV only"], a:2, exp:"SpO2 abnormality (Mild/Moderate/Severe) → Oxygenation or Ventilation depending on severity." },
+  { id:"t69", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"mc", diff:2, q:"CBG (Capillary Blood Glucose) in the ambulance is checked:", o:["For every trauma patient","Only for neonates","If necessary — for AMS, seizures, head injury, etc.","Only if SpO2 is low"], a:2, exp:"CBG is checked IF necessary — for altered mental status, seizures, head injury, etc." },
+  { id:"t70", mod:"Trauma Assessment", topic:"In-Ambulance Interventions",      type:"tf",  diff:1, q:"All trauma patients receive IV fluids in the ambulance regardless of blood pressure.", a:false, exp:"IV fluids are given for hypotension per ERCP advice — not routinely for all patients." },
+
+  { id:"t71", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:1, q:"'A' in SAMPLE stands for:", o:["Assessment","Airway","Allergies","Activity"], a:2, exp:"A = Allergies — allergy to drug, dust, food, etc." },
+  { id:"t72", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:1, q:"'M' in SAMPLE stands for:", o:["Movement","Mechanism","Medications","Mental status"], a:2, exp:"M = Medications — name and dose of any medicine the patient takes regularly." },
+  { id:"t73", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'P' in SAMPLE stands for:", o:["Pulse rate","Provocation","Past medical history","Pain scale"], a:2, exp:"P = Past medical history — previous admissions, illnesses, surgeries." },
+  { id:"t74", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'O' in OPQRST (Onset) asks:", o:["Where is the pain?","Was onset sudden or gradual?","How severe is the pain?","What makes pain worse?"], a:1, exp:"O = Onset — was the pain/complaint sudden or gradual (slow) in onset?" },
+  { id:"t75", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'S' in OPQRST (Severity) asks:", o:["Was it sudden?","What is the nature of pain?","How severe is it — increasing or decreasing?","Where does it radiate?"], a:2, exp:"S = Severity — how severe is the pain/complaint and is it increasing or decreasing?" },
+  { id:"t76", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"mc", diff:2, q:"'T' in OPQRST (Time) asks:", o:["What is the patient's temperature?","When did the chief complaint start?","How long has the patient been unconscious?","What time did EMS arrive?"], a:1, exp:"T = Time — when did the chief complaint start?" },
+  { id:"t77", mod:"Trauma Assessment", topic:"History SAMPLE & OPQRST",         type:"tf",  diff:2, q:"In OPQRST, 'R' stands for Region and Radiation of pain.", a:true, exp:"R = Region and Radiation — where is the pain and does it radiate anywhere?" },
+
+  { id:"t78", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:1, q:"The Secondary Survey is performed:", o:["Before the Primary Survey","At the same time as the Primary Survey","After the Primary Survey and immediate interventions","Before Log Roll"], a:2, exp:"Secondary Survey occurs after the Primary Survey, vitals, history, ERCP advice, and interventions." },
+  { id:"t79", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:2, q:"The four techniques used in Rapid Medical Examination are:", o:["Look, Listen, Feel, Smell","Inspection, Palpation, Auscultation, Percussion","DCAP BTLS, TIC, PMS, AVPU","Observe, Palpate, Percuss, Test"], a:1, exp:"Rapid Medical Examination uses: Inspection (Look), Palpation (Feel), Auscultation (Listen), Percussion." },
+  { id:"t80", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"mc", diff:2, q:"The Rapid Trauma Assessment is a head-to-toe exam designed to identify:", o:["Only fractures","Only bleeding","Injuries that may kill or disable the patient during transport","Patient's past medical history"], a:2, exp:"Rapid Assessment identifies injuries/illness that may kill or disable the patient DURING TRANSPORT." },
+  { id:"t81", mod:"Trauma Assessment", topic:"Secondary Survey",                 type:"tf",  diff:2, q:"During head assessment, checking gloves for blood is a step in the Rapid Trauma Assessment.", a:true, exp:"After palpating the head, check gloves for bleeding — a subtle but important sign of head injury." },
+
+  { id:"t82", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:1, q:"During neck assessment, tracheal deviation from midline indicates:", o:["Flail chest","Base of skull fracture","Tension pneumothorax","Cardiac tamponade"], a:2, exp:"Tracheal deviation = Tension Pneumothorax — trachea shifts away from the affected side." },
+  { id:"t83", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"In chest assessment, 'red bubbles at wound site' indicates:", o:["Haemothorax","Flail Chest","Open Pneumothorax","Cardiac tamponade"], a:2, exp:"Red air bubbles (air-sucking wound) = Open Pneumothorax → Three-way seal dressing." },
+  { id:"t84", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Flail Chest is treated with:", o:["Three-way seal dressing","Sterile wet dressing","Occlusive dressing","Bulky dressing"], a:3, exp:"Flail Chest (paradoxical movement) → Bulky dressing to stabilize the flail segment." },
+  { id:"t85", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Unequal breath sounds on auscultation should prompt:", o:["Immediate intubation","Percussion to differentiate air vs fluid","Suction","Log roll"], a:1, exp:"Unequal air entry → do Percussion to differentiate: Drum = air (Pneumothorax), Dull = blood/fluid (Haemothorax)." },
+  { id:"t86", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Which chest finding requires a THREE-WAY seal dressing?", o:["Flail Chest","Haemothorax","Open Pneumothorax","Tension Pneumothorax"], a:2, exp:"Open Pneumothorax (air-sucking wound with red bubbles) requires a three-way (3-sided) occlusive seal dressing." },
+  { id:"t87", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"During abdominal assessment, skin discoloration and distension are assessed by:", o:["Palpation","Auscultation","Inspection","Percussion"], a:2, exp:"Abdominal inspection looks for distension, discoloration, evisceration, laceration, penetration, wounds." },
+  { id:"t88", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"tf",  diff:2, q:"Abdominal palpation divides the abdomen into 4 quadrants.", a:true, exp:"Abdomen is divided into 4 quadrants for palpation — assessing rigidity, tenderness, and distension." },
+  { id:"t89", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Pelvic compression test is performed in which direction?", o:["Outward and upward","Inward and downward","Lateral only","Anterior only"], a:1, exp:"Pelvic compression: push Inward and Downward. If positive → apply Pelvic Binder." },
+  { id:"t90", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Femur, Patella, Tibia, and Fibula are all assessed in:", o:["Upper extremity exam","Pelvic exam","Lower extremity exam","Spinal assessment"], a:2, exp:"Lower extremity: Femur, Patella, Tibia, Fibula, Tarsal, Metatarsal, Phalanges — all assessed for DCAP BTLS and PMS." },
+  { id:"t91", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Upper extremity bones assessed in trauma include:", o:["Femur, Patella, Tibia","Humerus, Radial, Ulnar, Carpal, Metacarpal, Phalanges","Femur, Fibula, Tarsal","Pelvis, Sacrum, Coccyx"], a:1, exp:"Upper extremity: Humerus, Radial, Ulnar, Carpal, Metacarpal, Phalanges — assessed for DCAP BTLS and PMS." },
+  { id:"t92", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Upper extremity peripheral pulse is assessed at:", o:["Dorsalis Pedis","Posterior Tibial","Femoral","Radial"], a:3, exp:"Upper extremity peripheral pulse: Radial. Lower extremity: Dorsalis Pedis + Posterior Tibial." },
+  { id:"t93", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"tf",  diff:2, q:"Motor and Sensation are assessed along with Pulse during extremity examination (PMS).", a:true, exp:"PMS = Pulse, Motor, Sensation — all three must be checked for every extremity." },
+  { id:"t94", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:2, q:"Maxillofacial assessment includes checking for:", o:["Tracheal deviation","JVD","Raccoon's eye and Battle's sign","Paradoxical movement"], a:2, exp:"Maxillofacial area: DCAP BTLS + Raccoon's eye, Battle's sign, CSF/blood from ear/nose = Base of Skull Fracture." },
+  { id:"t95", mod:"Trauma Assessment", topic:"Head-to-Toe Rapid Assessment",    type:"mc", diff:3, q:"Which finding during neck assessment suggests cardiac tamponade?", o:["Tracheal deviation","Crepitus","Jugular vein distension (JVD)","Battle's sign"], a:2, exp:"JVD in the neck = Tension Pneumothorax OR Cardiac Tamponade (both increase central venous pressure)." },
+
+  { id:"t96", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:1, q:"What does Ongoing Assessment include besides repeating vitals?", o:["Reassess MOI only","Check LOC, Circulation, Airway, Breathing + check interventions","Redo Primary Survey from scratch","Complete new SAMPLE history"], a:1, exp:"Ongoing: LOC, Circulation, Airway, Breathing + Repeat Vitals + Check IV line and Oxygen." },
+  { id:"t97", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"tf",  diff:1, q:"Admission and Documentation is the FINAL step in Trauma Patient Assessment.", a:true, exp:"The complete sequence ends with: Ongoing Assessment → Admission & Documentation." },
+  { id:"t98", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:2, q:"A 2nd ERCP Advice may be sought during:", o:["Pre-Arrival","Scene Size-up","Head-to-toe Rapid Assessment / after Secondary Survey","Primary Survey only"], a:2, exp:"2nd ERCP Advice is sought if necessary after the Secondary Survey / head-to-toe assessment." },
+  { id:"t99", mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:3, q:"Which interventions are specifically checked during Ongoing Assessment?", o:["C-collar and spine board","IV line and Oxygen","BVM and OPA","Pelvic binder and splints"], a:1, exp:"Ongoing Assessment checks: IV line and Oxygen supply — ensuring previously placed interventions are functioning." },
+  { id:"t100",mod:"Trauma Assessment", topic:"Ongoing Assessment",              type:"mc", diff:2, q:"The Trauma Patient Assessment is considered complete after:", o:["Primary Survey","Secondary Survey","Ongoing Assessment and Admission & Documentation","Log Roll"], a:2, exp:"Patient Assessment is complete only after all steps including Ongoing Assessment and Admission & Documentation." },
+
+  // ─── CARDIAC & CHEST PAIN ─────────────────────────────────────────────────
+  // Chest Pain Basics
+  { id:"cp1",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:1, q:"Chest pain (Angina) occurs when there is:", o:["Excess blood to the heart","Inadequate or complete stoppage of blood to the myocardium","Fluid around the lungs","High blood pressure only"], a:1, exp:"Angina = inadequate or complete stoppage of blood supply to the cardiac muscles (myocardium)." },
+  { id:"cp2",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:1, q:"What percentage of chest pain cases are REAL heart attacks?", o:["5–10%","11–28%","40–50%","60–70%"], a:1, exp:"Only 11–28% of chest pain is a real heart attack. All chest pain must still be assessed seriously." },
+  { id:"cp3",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:1, q:"What percentage of heart attack deaths occur within the first 2 hours?", o:["10%","25%","50%","75%"], a:2, exp:"50% of heart attack deaths occur in the first 2 hours — emphasizing the need for rapid response." },
+  { id:"cp4",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"tf",  diff:1, q:"All chest pain indicates a heart attack.", a:false, exp:"Only 11–28% of chest pain is a real heart attack. Other causes include pulmonary embolism, aortic dissection, pericardial effusion." },
+  { id:"cp5",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:2, q:"Which is a cause of chest pain?", o:["Hypertension only","Pulmonary embolism","Hyperglycemia","Stroke"], a:1, exp:"Causes of chest pain: Myocardial infarction, Pulmonary embolism, Aortic dissection, Pericardial effusion." },
+  { id:"cp6",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:2, q:"Which is NOT listed as a cause of chest pain?", o:["Myocardial infarction","Aortic dissection","Pulmonary embolism","Pneumonia"], a:3, exp:"The 4 listed causes: Myocardial infarction, Pulmonary embolism, Aortic dissection, Pericardial effusion. Pneumonia is not listed." },
+  { id:"cp7",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:2, q:"Diaphoresis means:", o:["Chest squeezing","Difficulty breathing","Heavy sweating","Jaw pain"], a:2, exp:"Diaphoresis = profuse/heavy sweating — a classic sign of myocardial infarction." },
+  { id:"cp8",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:1, q:"Chest pain radiates to which areas?", o:["Abdomen and legs","Arms, jaw, neck, and back","Head and ears only","Fingers and toes"], a:1, exp:"Cardiac chest pain typically radiates to the arms, jaw, neck, and upper back." },
+  { id:"cp9",  mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"tf",  diff:1, q:"Dyspnea (breathing difficulty) is a sign/symptom of chest pain (angina).", a:true, exp:"Signs & symptoms of angina: chest discomfort, radiation, epigastric pain, dyspnea, nausea/vomiting, weakness/dizziness, diaphoresis." },
+  { id:"cp10", mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:2, q:"Which symptom describes epigastric pain in the context of chest pain?", o:["Pain in the chest only","Upper abdominal/stomach area pain","Pain in the legs","Pain in the jaw only"], a:1, exp:"Epigastric pain (upper abdominal pain) is a common presentation of MI, often mistaken for indigestion." },
+  { id:"cp11", mod:"Cardiac & Chest Pain", topic:"Chest Pain Basics",         type:"mc", diff:2, q:"Which of these is a sign/symptom of angina?", o:["Rash","Haematuria","Weakness, dizziness, and fainting","Bone pain"], a:2, exp:"Angina symptoms: chest discomfort (squeezing), radiation to arms/jaw/neck/back, epigastric pain, dyspnea, nausea, weakness, dizziness, fainting, diaphoresis." },
+
+  // Risk Factors
+  { id:"cp12", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"mc", diff:1, q:"Which is a primary risk factor for chest pain/heart disease?", o:["Young age","Hypertension","Regular exercise","Low cholesterol"], a:1, exp:"Primary risk factors: Age, Family History/Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+  { id:"cp13", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"mc", diff:1, q:"Which is a CONTRIBUTING risk factor for heart disease?", o:["Age","Hypertension","Obesity","Family history"], a:2, exp:"Contributing risk factors: Diet, Lack of Exercise, Obesity. Primary factors: Age, Family History, Hypertension, Hypercholesterol, Smoking, Diabetes." },
+  { id:"cp14", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"tf",  diff:1, q:"Smoking is a primary risk factor for chest pain / heart disease.", a:true, exp:"Primary risk factors include: Age, Family History, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+  { id:"cp15", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"tf",  diff:2, q:"Lack of exercise is classified as a PRIMARY risk factor for heart disease.", a:false, exp:"Lack of exercise is a CONTRIBUTING risk factor, not a primary one. Primary factors: Age, Family History, Hypertension, Hypercholesterol, Smoking, Diabetes." },
+  { id:"cp16", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"mc", diff:2, q:"Hypercholesterolemia as a risk factor refers to:", o:["High blood pressure","High blood sugar","High blood cholesterol","High heart rate"], a:2, exp:"Hypercholesterolemia = elevated blood cholesterol — a major risk factor for coronary artery disease." },
+  { id:"cp17", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"mc", diff:2, q:"Which of these is NOT listed as a contributing risk factor?", o:["Diet","Lack of exercise","Obesity","Hypertension"], a:3, exp:"Hypertension is a PRIMARY risk factor. Contributing factors are Diet, Lack of Exercise, and Obesity." },
+  { id:"cp18", mod:"Cardiac & Chest Pain", topic:"Risk Factors",              type:"mc", diff:3, q:"How many primary risk factors for heart disease are listed in the protocol?", o:["3","4","5","6"], a:3, exp:"6 primary risk factors: Age, Family History/Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+
+  // History of Chest Pain – OPQRST
+  { id:"cp19", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:1, q:"The ONSET of chest pain in cardiac cases is:", o:["Gradual over weeks","Sudden","Only during sleep","Unrelated to activity"], a:1, exp:"Cardiac chest pain onset is typically sudden." },
+  { id:"cp20", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:1, q:"Chest pain PROVOCATION (what triggers it) is:", o:["Cold weather only","Eating","Physical exertion or stress","Breathing deeply"], a:2, exp:"Cardiac chest pain is provoked by physical exertion or stress." },
+  { id:"cp21", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:1, q:"The QUALITY of cardiac chest pain is best described as:", o:["Sharp and stabbing","Pressure or squeezing pain","Burning only","Colicky"], a:1, exp:"Cardiac chest pain quality: pressure or squeezing sensation — not sharp or stabbing." },
+  { id:"cp22", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:1, q:"Cardiac chest pain RADIATES to:", o:["Legs and feet","Arms, jaw, neck, and upper back","Abdomen only","Head only"], a:1, exp:"Cardiac pain radiates to arms, jaw, neck, and upper back — classic referred pain pattern." },
+  { id:"cp23", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:1, q:"The TIME characteristic of cardiac chest pain is:", o:["Worsened with rest","Relieved with rest","Constant regardless of activity","Only at night"], a:1, exp:"Angina is typically relieved with rest — this differentiates stable angina from MI." },
+  { id:"cp24", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:2, q:"The SEVERITY of cardiac chest pain is:", o:["Only severe","Only mild","Mild to moderate or severe","Always 10/10"], a:2, exp:"Cardiac pain severity ranges: mild to moderate or severe." },
+  { id:"cp25", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"mc", diff:2, q:"Which are listed as UNIFYING SYMPTOMS of cardiac chest pain?", o:["Rash, fever, jaundice","Breathing difficulty, dizziness, sweating, weakness, vomiting","Haematuria, oliguria, oedema","Headache, neck stiffness, photophobia"], a:1, exp:"Unifying symptoms: Breathing difficulty, Dizziness, Sweating, Weakness & Vomiting." },
+  { id:"cp26", mod:"Cardiac & Chest Pain", topic:"Chest Pain History OPQRST", type:"tf",  diff:2, q:"Cardiac chest pain is typically relieved with rest.", a:true, exp:"TIME: chest pain relieved with rest is characteristic of stable angina. Pain NOT relieved by rest suggests MI." },
+
+  // Heart Score
+  { id:"cp27", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"In the Heart Score, CONFIRMED signs & symptoms scores:", o:["0","1","2","3"], a:2, exp:"Signs & Symptoms scoring: Confirmed = 2, Doubtful (1–2 symptoms) = 1, No doubt = 0." },
+  { id:"cp28", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"In the Heart Score, a patient aged 45–65 years scores:", o:["0","1","2","3"], a:1, exp:"Age scoring: >65 yrs = 2, 45–65 yrs = 1, <45 yrs = 0." },
+  { id:"cp29", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"In the Heart Score, a patient aged OVER 65 years scores:", o:["0","1","2","3"], a:2, exp:"Age >65 years = maximum age score of 2." },
+  { id:"cp30", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"In the Heart Score, having MORE THAN 3 co-morbidity disorders scores:", o:["0","1","2","3"], a:2, exp:"Co-morbidity: More than 3 diseases = 2, 1–2 diseases = 1, None = 0." },
+  { id:"cp31", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"A Heart Score of 0–1 indicates:", o:["Severe MI / Life threatening","Stable MI patient","Suspected MI","No cardiac involvement"], a:2, exp:"0–1 = Mild = Suspected MI. 1–2 = Moderate = Stable MI. 3–6 = Severe = Critical/Life threatening." },
+  { id:"cp32", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"A Heart Score of 3–6 indicates:", o:["Suspected MI","Stable MI / 0–2 MI patient","Severe MI / Critical / Life threatening","No MI"], a:2, exp:"Score 3–6 = Severe = Severe MI / Critical / Life threatening." },
+  { id:"cp33", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:3, q:"A Heart Score of 1–2 indicates:", o:["Suspected MI (Mild)","0–2 MI patient / Stable (Moderate)","Severe MI / Critical","No MI"], a:1, exp:"Score 1–2 = Moderate = 0–2 MI patient / Stable." },
+  { id:"cp34", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:3, q:"Which condition is listed as a Co-Morbidity disorder in the Heart Score?", o:["Pneumonia","Arthrosclerosis","Anaemia","Hypothyroidism"], a:1, exp:"Co-morbidity disorders: Family History/Hereditary, Hypertension, Hypercholesterol, Smoking, Diabetes, Obesity, Arthrosclerosis." },
+  { id:"cp35", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"tf",  diff:2, q:"Arthrosclerosis is listed as a Co-Morbidity disorder in the Heart Score.", a:true, exp:"Heart Score co-morbidities include Arthrosclerosis along with Hypertension, Hypercholesterol, Smoking, Diabetes, Obesity, and Family History." },
+  { id:"cp36", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"mc", diff:2, q:"What is the maximum possible Heart Score?", o:["3","4","5","6"], a:3, exp:"Maximum Heart Score = 6 (Signs & Symptoms=2 + Age=2 + Co-morbidities=2)." },
+  { id:"cp37", mod:"Cardiac & Chest Pain", topic:"Heart Score",               type:"tf",  diff:2, q:"A patient under 45 years scores 0 for age in the Heart Score.", a:true, exp:"Age scoring: <45 yrs = 0, 45–65 yrs = 1, >65 yrs = 2." },
+
+  // Triage / PAIN Categories
+  { id:"cp38", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:1, q:"In the PAIN triage system, 'P' (Priority Risk) corresponds to which triage color?", o:["Green","Yellow","Orange","Red"], a:3, exp:"P = Priority Risk = Red triage = ST Elevation MI (STEMI) — most critical." },
+  { id:"cp39", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:1, q:"In the PAIN system, 'N' (Low Risk) corresponds to:", o:["Red / STEMI","Yellow / Non-STEMI","Green / No MI","Orange / Suspected MI"], a:2, exp:"N = Low Risk = Green triage = No MI." },
+  { id:"cp40", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:1, q:"Priority Risk (P) in cardiac triage means:", o:["Non-ST Elevation MI","No MI","ST Elevation MI (STEMI)","Intermediate risk"], a:2, exp:"Priority Risk (P) = Red = ST Elevation MI (STEMI) — requires immediate cardiac ICU admission." },
+  { id:"cp41", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:2, q:"'A' in PAIN triage (Advanced Risk) corresponds to:", o:["ST Elevation MI / Red","Non-ST Elevation MI / Yellow","No MI / Green","Suspected MI"], a:1, exp:"A = Advanced Risk = Yellow = Non-ST Elevation MI (NSTEMI)." },
+  { id:"cp42", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:2, q:"Which ECG finding is associated with Priority Risk (Red / STEMI)?", o:["S & T wave changes only","ST depression in V1 V2","ST elevation >1mm","Normal ECG"], a:2, exp:"Priority Risk criteria: Pain >30 min, ST elevation >1mm in ECG, Left Bundle Branch Block, ST depression in V1 V2." },
+  { id:"cp43", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:2, q:"Left Bundle Branch Block (LBBB) in ECG is associated with:", o:["Low Risk / No MI","Intermediate Risk","Advanced Risk (NSTEMI)","Priority Risk (STEMI)"], a:3, exp:"LBBB in ECG is a Priority Risk (P/Red/STEMI) criterion." },
+  { id:"cp44", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:2, q:"Advanced Risk (NSTEMI) criteria include:", o:["Pain > 30 minutes + ST elevation","History of pain in last 48 hours + S&T wave changes in ECG","ST elevation >1mm + LBBB","No symptoms"], a:1, exp:"Advanced Risk: Pain >20 min, History of pain in last 48 hrs, S & T wave changes in ECG → Loading Dose → Cardiac ICU." },
+  { id:"cp45", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"tf",  diff:2, q:"Priority Risk patients are admitted to Cardiac ICU after Loading Dose.", a:true, exp:"Both Priority Risk (STEMI) and Advanced Risk (NSTEMI) result in Loading Dose → Cardiac ICU admission." },
+  { id:"cp46", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:3, q:"Pain lasting more than 30 minutes in the chest is a criterion for:", o:["Low Risk (N)","Intermediate Risk (I)","Advanced Risk (A)","Priority Risk (P)"], a:3, exp:"Priority Risk (P/Red/STEMI) criterion includes pain lasting more than 30 minutes." },
+  { id:"cp47", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"mc", diff:3, q:"History of chest pain in the last 48 hours is a criterion for:", o:["Priority Risk (STEMI)","Advanced Risk (NSTEMI)","Low Risk","Intermediate Risk"], a:1, exp:"Advanced Risk (A/Yellow/NSTEMI) criteria: Pain >20 min, history of pain in last 48 hrs, S&T wave changes." },
+  { id:"cp48", mod:"Cardiac & Chest Pain", topic:"PAIN Triage Categories",    type:"tf",  diff:3, q:"S & T wave changes in ECG indicate Advanced Risk (Non-STEMI).", a:true, exp:"S & T wave changes = Advanced Risk (A/Yellow/NSTEMI). ST elevation >1mm = Priority Risk (P/Red/STEMI)." },
+
+  // Loading Dose
+  { id:"cp49", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"What is the total Loading Dose of Aspirin given?", o:["75 mg","150 mg","300 mg","600 mg"], a:2, exp:"Aspirin: 150 mg x 2 tablets = 300 mg total. It is an Anti-Platelet agent." },
+  { id:"cp50", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"What is the total Loading Dose of Clopidogrel given?", o:["75 mg","150 mg","300 mg","600 mg"], a:2, exp:"Clopidogrel: 75 mg x 4 tablets = 300 mg total. It is an Anti-Coagulant." },
+  { id:"cp51", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"What is the total Loading Dose of Atorvastatin given?", o:["20 mg","40 mg","80 mg","100 mg"], a:2, exp:"Atorvastatin: 20 mg x 4 tablets = 80 mg total. It is an Antihyperlipidemic agent." },
+  { id:"cp52", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"Aspirin in the Loading Dose acts as:", o:["Anti-Coagulant","Antihyperlipidemic","Anti-Platelet","Vasodilator"], a:2, exp:"Aspirin 300 mg = Anti-Platelet — prevents platelet aggregation to reduce clot formation." },
+  { id:"cp53", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"Clopidogrel in the Loading Dose acts as:", o:["Anti-Platelet","Anti-Coagulant","Antihyperlipidemic","Beta-blocker"], a:1, exp:"Clopidogrel 300 mg = Anti-Coagulant — prevents clot formation by blocking ADP receptors." },
+  { id:"cp54", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:1, q:"Atorvastatin in the Loading Dose acts as:", o:["Anti-Platelet","Anti-Coagulant","Antihyperlipidemic","Vasodilator"], a:2, exp:"Atorvastatin 80 mg = Antihyperlipidemic — reduces cholesterol to prevent further plaque formation." },
+  { id:"cp55", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:2, q:"How many tablets of Aspirin (150 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:1, exp:"Aspirin Loading Dose: 150 mg x 2 tablets = 300 mg total." },
+  { id:"cp56", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:2, q:"How many tablets of Clopidogrel (75 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:3, exp:"Clopidogrel Loading Dose: 75 mg x 4 tablets = 300 mg total." },
+  { id:"cp57", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:2, q:"How many tablets of Atorvastatin (20 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:3, exp:"Atorvastatin Loading Dose: 20 mg x 4 tablets = 80 mg total." },
+  { id:"cp58", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"tf",  diff:2, q:"The Loading Dose consists of Aspirin, Clopidogrel, and Atorvastatin.", a:true, exp:"Loading Dose = Aspirin 300 mg (Anti-Platelet) + Clopidogrel 300 mg (Anti-Coagulant) + Atorvastatin 80 mg (Antihyperlipidemic)." },
+  { id:"cp59", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:3, q:"Which Loading Dose drug specifically targets high cholesterol?", o:["Aspirin","Clopidogrel","Atorvastatin","All three"], a:2, exp:"Atorvastatin is the Antihyperlipidemic (cholesterol-lowering) drug in the Loading Dose." },
+  { id:"cp60", mod:"Cardiac & Chest Pain", topic:"Loading Dose",              type:"mc", diff:3, q:"The total number of tablets given in a full Loading Dose is:", o:["4 tablets","6 tablets","8 tablets","10 tablets"], a:3, exp:"Total: Aspirin x2 + Clopidogrel x4 + Atorvastatin x4 = 10 tablets." },
+
+  // Chest Pain Protocol
+  { id:"cp61", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:1, q:"What is the FIRST step in the Chest Pain Protocol?", o:["Call 108","Give Loading Dose","Report chest pain and approach nearest PHC/GH","Do ECG immediately"], a:2, exp:"Protocol: Chest pain → Call/approach Nearest PHC/GH → Cardio opinion by phone → ECG → Confirm MI → Loading Dose → Call 108 → Reach Govt GH." },
+  { id:"cp62", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:1, q:"What must be done to CONFIRM MI before giving the Loading Dose?", o:["Blood test only","X-ray","ECG","Urine test"], a:2, exp:"ECG is performed and MI is confirmed before administering the Loading Dose." },
+  { id:"cp63", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:2, q:"What is the CORRECT sequence of the Chest Pain Protocol?", o:["ECG → Loading Dose → Call 108 → Approach PHC/GH → Cardio opinion","Chest pain → PHC/GH → Cardio opinion by phone → ECG → Confirm MI → Loading Dose → Call 108 → Govt GH","Loading Dose → ECG → Call 108 → Confirm MI","Call 108 → Loading Dose → ECG → Cardio opinion"], a:1, exp:"Correct sequence: Chest pain → PHC/GH → Cardio phone opinion → ECG → Confirm MI → Loading Dose → Call 108 → Nearest Govt GH." },
+  { id:"cp64", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"tf",  diff:2, q:"Cardio opinion is obtained by phone BEFORE performing the ECG.", a:true, exp:"Protocol sequence: approach PHC/GH → Cardio opinion through phone → ECG → Confirm MI → Loading Dose." },
+  { id:"cp65", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:2, q:"After giving the Loading Dose, what is the next step?", o:["Repeat ECG","Admit to PHC","Call 108 and reach nearest Government GH","Give IV fluids"], a:2, exp:"After Loading Dose → Call 108 → Reach nearest Government GH for definitive cardiac care." },
+  { id:"cp66", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:3, q:"ST depression in V1 and V2 segments on ECG indicates:", o:["Low Risk","Intermediate Risk","Advanced Risk (NSTEMI)","Priority Risk (STEMI)"], a:3, exp:"ST depression in V1 V2 is listed as a Priority Risk (P/Red/STEMI) criterion." },
+  { id:"cp67", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"tf",  diff:1, q:"The Loading Dose is given AFTER MI is confirmed on ECG.", a:true, exp:"Protocol: ECG → Confirm MI → THEN give Loading Dose. Never before confirmation." },
+  { id:"cp68", mod:"Cardiac & Chest Pain", topic:"Chest Pain Protocol",       type:"mc", diff:2, q:"Negative / Low Risk chest pain patients with no symptoms require:", o:["Loading Dose immediately","Cardiac ICU","No MI intervention (Low Risk pathway)","Immediate ECG only"], a:2, exp:"Negative/Low Risk with no symptoms → No MI (Green/Low Risk pathway) — no loading dose required." },
+
+  // ─── CARDIO & CHEST PAIN ─────────────────────────────────────────────────
+  // Chest Pain Basics
+  { id:"cp1",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:1, q:"Chest pain occurs in heart disease when there is:", o:["Excess blood supply to the heart","Inadequate or complete stoppage of blood supply to the myocardium","Infection of the pericardium","High blood pressure only"], a:1, exp:"Chest pain (Angina) = inadequate or complete stoppage of blood supply to the cardiac muscles (myocardium)." },
+  { id:"cp2",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:1, q:"What percentage of chest pain cases are actual heart attacks?", o:["5 to 10%","11 to 28%","30 to 40%","50 to 60%"], a:1, exp:"Only 11–28% of chest pain cases are real heart attacks. All chest pain must be assessed carefully." },
+  { id:"cp3",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:1, q:"What percentage of MI deaths occur within the first 2 hours?", o:["10%","25%","50%","75%"], a:2, exp:"50% of MI deaths occur in the first 2 hours — making rapid assessment and treatment critical." },
+  { id:"cp4",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"tf",  diff:1, q:"All chest pain indicates a heart attack.", a:false, exp:"Only 11–28% of chest pain is a real heart attack. Chest pain has many causes including pulmonary embolism, aortic dissection, and pericardial effusion." },
+  { id:"cp5",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"Which of these is a cause of chest pain?", o:["Diabetes","Pulmonary embolism","Hypercholesterolemia","Obesity"], a:1, exp:"Causes of chest pain: Myocardial infarction, Pulmonary embolism, Aortic dissection, Pericardial effusion." },
+  { id:"cp6",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"Which is NOT a listed cause of chest pain in this protocol?", o:["Myocardial infarction","Pulmonary embolism","Aortic dissection","Hypertension"], a:3, exp:"Causes: MI, Pulmonary embolism, Aortic dissection, Pericardial effusion. Hypertension is a risk factor, not a direct cause." },
+  { id:"cp7",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"'Myocardium' refers to:", o:["The heart valve","The heart's outer lining","The cardiac muscle","The coronary artery"], a:2, exp:"Myocardium = the cardiac muscle. MI (Myocardial Infarction) = death of cardiac muscle tissue." },
+  { id:"cp8",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"tf",  diff:1, q:"Aortic dissection is a known cause of chest pain.", a:true, exp:"Causes of chest pain include: MI, Pulmonary embolism, Aortic dissection, Pericardial effusion." },
+
+  // Risk Factors
+  { id:"cp9",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:1, q:"Which is a PRIMARY risk factor for chest pain/MI?", o:["Obesity","Lack of exercise","Hypertension","Poor diet"], a:2, exp:"Primary risk factors: Age, Family history/Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+  { id:"cp10", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:1, q:"Which is a CONTRIBUTING (secondary) risk factor for MI?", o:["Hypertension","Diabetes","Obesity","Smoking"], a:2, exp:"Contributing risk factors: Diet, Lack of exercise, Obesity. Primary: Age, Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+  { id:"cp11", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"tf",  diff:2, q:"Family history (Hereditary) is a primary risk factor for MI.", a:true, exp:"Family history/Hereditary is listed as a primary risk factor alongside age, hypertension, smoking, and diabetes." },
+  { id:"cp12", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:2, q:"How many primary risk factors for MI are listed in the protocol?", o:["4","5","6","7"], a:2, exp:"6 primary risk factors: Age, Family History/Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes." },
+  { id:"cp13", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:2, q:"Which is NOT a co-morbidity disorder in the Heart Score?", o:["Hypertension","Arthrosclerosis","Obesity","Aortic dissection"], a:3, exp:"Heart Score co-morbidities: Family History, Hypertension, Hypercholesterol, Smoking, Diabetes, Obesity, Arthrosclerosis." },
+  { id:"cp14", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:3, q:"Hypercholesterolemia refers to:", o:["High blood sugar","High blood pressure","High cholesterol levels in blood","High uric acid levels"], a:2, exp:"Hypercholesterolemia = high levels of cholesterol in the blood — a major primary risk factor for MI." },
+  { id:"cp15", mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"tf",  diff:2, q:"Diet and lack of exercise are contributing (secondary) risk factors for MI.", a:true, exp:"Contributing risk factors: Diet, Lack of exercise, Obesity. These contribute alongside primary risk factors." },
+
+  // Signs & Symptoms
+  { id:"cp16", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"The chest discomfort in Angina is typically described as:", o:["Sharp stabbing pain","Squeezing or pressure pain","Burning pain only","Tearing pain"], a:1, exp:"Chest discomfort in Angina = squeezing, pressure-type pain. Quality in OPQRST = Pressure or Squeezing." },
+  { id:"cp17", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"Chest pain in MI typically radiates to:", o:["Legs and feet","Arms, jaw, neck & back","Abdomen and groin","Spine and pelvis"], a:1, exp:"MI pain radiates to: arms, jaw, neck & upper back — classic radiation pattern." },
+  { id:"cp18", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"'Diaphoresis' refers to:", o:["Difficulty breathing","Heavy sweating","Dizziness","Chest tightness"], a:1, exp:"Diaphoresis = heavy or profuse sweating — a key sign of MI and sympathetic nervous system activation." },
+  { id:"cp19", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"'Dyspnea' refers to:", o:["Heavy sweating","Nausea","Difficulty breathing","Fainting"], a:2, exp:"Dyspnea = difficulty breathing or shortness of breath — a common symptom of MI." },
+  { id:"cp20", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"tf",  diff:1, q:"Epigastric pain (upper abdominal pain) can be a symptom of chest pain/MI.", a:true, exp:"Epigastric pain is listed as a sign of Angina/MI — patients sometimes describe MI as 'stomach pain'." },
+  { id:"cp21", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"Which set of symptoms are 'Unifying Symptoms' of chest pain?", o:["Fever, cough, sputum","Breathing difficulty, dizziness, sweating, weakness & vomiting","Sharp pain, bleeding, swelling","Rash, joint pain, blurred vision"], a:1, exp:"Unifying symptoms: Breathing difficulty, Dizziness, Sweating, Weakness & Vomiting." },
+  { id:"cp22", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"In the OPQRST for chest pain, 'Time' refers to:", o:["How long the patient has had the pain","The pain is relieved with rest","When EMS was called","Duration of sweating"], a:1, exp:"T in OPQRST for chest pain = pain is relieved with rest (typical of angina vs. continued MI pain)." },
+  { id:"cp23", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"In OPQRST for chest pain, what provokes the pain?", o:["Sleep and rest","Cold weather only","Physical exertion or stress","Eating a meal"], a:2, exp:"Provocation of chest pain = Physical exertion or stress. Palliation = relieved with rest." },
+  { id:"cp24", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"The onset of MI chest pain is typically:", o:["Gradual over days","Sudden","Only at night","After eating"], a:1, exp:"Onset of MI chest pain is SUDDEN — as opposed to other conditions which may be gradual." },
+  { id:"cp25", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"Severity of MI chest pain ranges from:", o:["Mild only","Mild to Moderate or Severe","Severe only","Always moderate"], a:1, exp:"Severity of MI chest pain = Mild to Moderate or Severe — it varies between patients." },
+  { id:"cp26", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"tf",  diff:1, q:"Nausea and vomiting are recognized symptoms of MI.", a:true, exp:"Nausea and Vomiting are listed signs/symptoms of MI — common due to vagal stimulation." },
+  { id:"cp27", mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"Which symptom combination best represents a classic MI presentation?", o:["Fever, sore throat, runny nose","Squeezing chest pain radiating to jaw + diaphoresis + dyspnea","Sharp pleuritic pain worsened by breathing","Sudden severe tearing chest pain radiating to the back"], a:1, exp:"Classic MI: Squeezing/pressure chest pain, radiation to arm/jaw/neck, diaphoresis, dyspnea, nausea." },
+
+  // Heart Score
+  { id:"cp28", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"In the Heart Score, confirmed Signs & Symptoms scores:", o:["0","1","2","3"], a:2, exp:"Heart Score: Signs & Symptoms — Confirmed = 2, Doubtful (1 or 2 symptoms) = 1, No doubt = 0." },
+  { id:"cp29", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"In the Heart Score, age >65 years scores:", o:["0","1","2","3"], a:2, exp:"Heart Score Age: >65 yrs = 2, 45–65 yrs = 1, <45 yrs = 0." },
+  { id:"cp30", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"In the Heart Score, age 45–65 years scores:", o:["0","1","2","3"], a:1, exp:"Heart Score Age: >65 yrs = 2, 45–65 yrs = 1, <45 yrs = 0." },
+  { id:"cp31", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"In the Heart Score, more than 3 co-morbidity disorders scores:", o:["0","1","2","3"], a:2, exp:"Co-morbidity: More than 3 diseases = 2, 1 or 2 diseases = 1, None = 0." },
+  { id:"cp32", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"Heart Score 0–1 (Mild) indicates:", o:["Severe MI / Critical","Confirmed MI","Suspected MI","No MI"], a:2, exp:"Heart Score 0–1 = Mild = Suspected MI. Score 1–2 = Moderate (stable MI). Score 3–6 = Severe." },
+  { id:"cp33", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"Heart Score 3–6 (Severe) indicates:", o:["Suspected MI","Stable MI patient","Severe MI / Critical / Life-threatening","No MI"], a:2, exp:"Score 3–6 = Severe = Severe MI / Critical / Life-threatening — requires immediate intervention." },
+  { id:"cp34", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"Heart Score 1–2 (Moderate) indicates:", o:["Suspected MI","0–2 MI patient / Stable","Severe MI","No MI"], a:1, exp:"Score 1–2 = Moderate = 0–2 MI patient / Stable." },
+  { id:"cp35", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"Maximum possible Heart Score is:", o:["4","5","6","8"], a:2, exp:"Max score = 2 (symptoms) + 2 (age) + 2 (co-morbidities) = 6. Score 3–6 = Severe MI." },
+  { id:"cp36", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"tf",  diff:2, q:"Arthrosclerosis is listed as a co-morbidity disorder in the Heart Score.", a:true, exp:"Co-morbidities in Heart Score: Family History, Hypertension, Hypercholesterol, Smoking, Diabetes, Obesity, Arthrosclerosis." },
+  { id:"cp37", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"A 70-year-old patient with confirmed symptoms and 2 co-morbidities has a Heart Score of:", o:["3","4","5","6"], a:2, exp:"Confirmed symptoms (2) + Age >65 (2) + 1–2 co-morbidities (1) = Score 5 → Severe MI." },
+  { id:"cp38", mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"A 40-year-old with doubtful symptoms and no co-morbidities has a Heart Score of:", o:["0","1","2","3"], a:1, exp:"Doubtful symptoms (1) + Age <45 (0) + No co-morbidities (0) = Score 1 → Mild, Suspected MI." },
+
+  // Chest Pain Protocol & Triage
+  { id:"cp39", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:1, q:"The correct Chest Pain Protocol sequence is:", o:["ECG → Loading Dose → Call PHC → Call 108","Chest pain → Nearest PHC/GH → Cardio opinion → ECG → Confirm MI → Loading Dose → Call 108 → Government GH","Call 108 → ECG → PHC → Loading Dose","Loading Dose → ECG → Call 108 → PHC"], a:1, exp:"Protocol: Chest pain → Call/approach nearest PHC/GH → Cardio opinion (phone) → ECG → Confirm MI → Loading Dose → Call 108 → Government GH." },
+  { id:"cp40", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"What comes AFTER confirming MI in the Chest Pain Protocol?", o:["Call 108 immediately","Administer Loading Dose","Get cardio opinion","Perform ECG"], a:1, exp:"After confirming MI on ECG → administer Loading Dose → then Call 108." },
+  { id:"cp41", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"tf",  diff:1, q:"ECG is performed BEFORE confirming MI and giving the Loading Dose.", a:true, exp:"Protocol sequence: ECG → Confirm MI → Loading Dose. ECG is essential for diagnosis before treatment." },
+  { id:"cp42", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"Triage category 'P' (Priority Risk) corresponds to:", o:["Green / No MI","Yellow / Non-ST Elevation MI","Red / ST Elevation MI","Intermediate Risk"], a:2, exp:"P = Priority Risk = Red triage = ST Elevation MI (STEMI) — highest severity." },
+  { id:"cp43", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"Triage category 'A' (Advanced Risk) corresponds to:", o:["Red / STEMI","Yellow / Non-ST Elevation MI","Green / No MI","Intermediate Risk"], a:1, exp:"A = Advanced Risk = Yellow triage = Non-ST Elevation MI (NSTEMI)." },
+  { id:"cp44", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"Triage color GREEN indicates:", o:["ST Elevation MI","Non-ST Elevation MI","No MI (Low Risk)","Priority Risk"], a:2, exp:"Green = N (Low Risk) = No MI." },
+  { id:"cp45", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"What does PAIN stand for in the triage categories?", o:["Pain, Angina, Ischemia, Necrosis","Priority, Advanced, Intermediate, No/Low Risk","Pulse, Assessment, Intervention, Nursing","Priority, Assessment, Intervention, Notification"], a:1, exp:"PAIN triage: P=Priority Risk (Red/STEMI), A=Advanced Risk (Yellow/NSTEMI), I=Intermediate Risk, N=Low Risk (Green/No MI)." },
+  { id:"cp46", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"Priority Risk (P) patients show which ECG finding?", o:["S & T wave changes only","Normal ECG","ST elevation >1mm and/or Left Bundle Branch Block","Only ST depression"], a:2, exp:"Priority Risk features: Pain >30 min, ST elevation >1mm in ECG, Left Bundle Branch Block, ST depression in V1–V2." },
+  { id:"cp47", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"Advanced Risk (A) patients have pain lasting more than:", o:["10 minutes","15 minutes","20 minutes","30 minutes"], a:2, exp:"Advanced Risk criteria: Pain >20 minutes, History of pain in last 48 hrs, S & T wave changes in ECG." },
+  { id:"cp48", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"tf",  diff:3, q:"ST depression in V1–V2 segments is a feature of Priority Risk (P) category.", a:true, exp:"Priority Risk (P) features include: Pain >30 min, ST elevation >1mm, Left Bundle Branch Block, ST depression in V1–V2." },
+  { id:"cp49", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"Priority Risk and Advanced Risk patients are admitted to:", o:["General ward","Surgical ICU","Cardiac ICU","Observation ward"], a:2, exp:"Both Priority Risk and Advanced Risk patients → Admission in Cardiac ICU." },
+  { id:"cp50", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"tf",  diff:2, q:"Negative/Low Risk and No Symptoms patients do NOT require cardiac ICU admission.", a:true, exp:"Negative/Low Risk → No Symptoms → No Cardiac ICU required." },
+
+  // Loading Dose
+  { id:"cp51", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:1, q:"What is the Loading Dose of Aspirin for MI?", o:["75 mg","150 mg","300 mg","500 mg"], a:2, exp:"Aspirin Loading Dose: 150 mg × 2 tablets = 300 mg total." },
+  { id:"cp52", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:1, q:"What is the Loading Dose of Clopidogrel for MI?", o:["75 mg","150 mg","300 mg","600 mg"], a:2, exp:"Clopidogrel Loading Dose: 75 mg × 4 tablets = 300 mg total." },
+  { id:"cp53", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:1, q:"What is the Loading Dose of Atorvastatin for MI?", o:["20 mg","40 mg","80 mg","100 mg"], a:2, exp:"Atorvastatin Loading Dose: 20 mg × 4 tablets = 80 mg total." },
+  { id:"cp54", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Aspirin in the Loading Dose acts as:", o:["Anti-coagulant","Anti-platelet","Antihyperlipidemic","Thrombolytic"], a:1, exp:"Aspirin = Anti-Platelet agent — prevents platelets from clumping and forming clots." },
+  { id:"cp55", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Clopidogrel in the Loading Dose acts as:", o:["Anti-platelet","Anti-coagulant","Antihyperlipidemic","Beta-blocker"], a:1, exp:"Clopidogrel = Anti-Coagulant — prevents blood clot formation in coronary vessels." },
+  { id:"cp56", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Atorvastatin in the Loading Dose acts as:", o:["Anti-platelet","Anti-coagulant","Antihyperlipidemic","Antihypertensive"], a:2, exp:"Atorvastatin = Antihyperlipidemic — lowers cholesterol and stabilizes arterial plaques." },
+  { id:"cp57", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"How many tablets of Aspirin (150 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:1, exp:"Aspirin: 150 mg × 2 tablets = 300 mg Loading Dose." },
+  { id:"cp58", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"How many tablets of Clopidogrel (75 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:3, exp:"Clopidogrel: 75 mg × 4 tablets = 300 mg Loading Dose." },
+  { id:"cp59", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"How many tablets of Atorvastatin (20 mg each) are given in the Loading Dose?", o:["1 tablet","2 tablets","3 tablets","4 tablets"], a:3, exp:"Atorvastatin: 20 mg × 4 tablets = 80 mg Loading Dose." },
+  { id:"cp60", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"tf",  diff:1, q:"The Aspirin Loading Dose total is 300 mg (2 tablets of 150 mg each).", a:true, exp:"Aspirin: 150 mg × 2 = 300 mg. Correct." },
+  { id:"cp61", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"tf",  diff:2, q:"The Clopidogrel Loading Dose total is 300 mg (4 tablets of 75 mg each).", a:true, exp:"Clopidogrel: 75 mg × 4 = 300 mg. Correct." },
+  { id:"cp62", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"tf",  diff:2, q:"The Atorvastatin Loading Dose total is 80 mg (4 tablets of 20 mg each).", a:true, exp:"Atorvastatin: 20 mg × 4 = 80 mg. Correct." },
+  { id:"cp63", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:3, q:"Which combination represents the complete Loading Dose?", o:["Aspirin 150mg + Clopidogrel 300mg + Atorvastatin 40mg","Aspirin 300mg + Clopidogrel 300mg + Atorvastatin 80mg","Aspirin 300mg + Clopidogrel 150mg + Atorvastatin 80mg","Aspirin 150mg + Clopidogrel 75mg + Atorvastatin 20mg"], a:1, exp:"Complete Loading Dose: Aspirin 300mg + Clopidogrel 300mg + Atorvastatin 80mg." },
+  { id:"cp64", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:3, q:"The Loading Dose targets which THREE mechanisms?", o:["Anti-platelet, Anti-coagulant, Antihyperlipidemic","Anti-platelet, Antihypertensive, Thrombolytic","Anti-coagulant, Antihypertensive, Analgesic","Anti-platelet, Diuretic, Antihyperlipidemic"], a:0, exp:"Loading Dose targets: Anti-platelet (Aspirin), Anti-coagulant (Clopidogrel), Antihyperlipidemic (Atorvastatin)." },
+  { id:"cp65", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"The Loading Dose medications in 108 ambulances are described as:", o:["Life-saving medications","Cardio-protective medications","Emergency analgesics","Thrombolytic agents"], a:1, exp:"These medications are called 'Cardio-Protective Loading Dose' — they protect cardiac muscle during MI." },
+
+  // ─── CARDIO & CHEST PAIN — Extended Set ───────────────────────────────────
+  // Chest Pain Basics — Extra
+  { id:"cp69",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:1, q:"Another name for the cardiac muscle is:", o:["Pericardium","Myocardium","Endocardium","Epicardium"], a:1, exp:"Myocardium = cardiac muscle. MI = Myocardial Infarction = death of heart muscle due to blocked blood supply." },
+  { id:"cp70",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"Pericardial effusion as a cause of chest pain refers to:", o:["Clot in lung artery","Tear in the aorta","Fluid around the heart","Blocked coronary artery"], a:2, exp:"Pericardial effusion = fluid collection around the heart — can compress the heart causing chest pain." },
+  { id:"cp71",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"Pulmonary embolism causes chest pain because:", o:["The myocardium is blocked","A blood clot blocks the pulmonary artery","Fluid collects around the heart","The aorta tears"], a:1, exp:"Pulmonary embolism = blood clot in pulmonary artery — causes sudden chest pain, dyspnea, and low SpO2." },
+  { id:"cp72",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:3, q:"Aortic dissection causes chest pain described as:", o:["Squeezing and pressure","Sudden severe tearing pain radiating to the back","Burning epigastric pain","Dull aching left arm pain"], a:1, exp:"Aortic dissection = tear in the aorta wall — causes sudden severe tearing/ripping pain often radiating to the back." },
+  { id:"cp73",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"tf",  diff:2, q:"Only 50% of MI deaths occur outside hospital in the first 2 hours.", a:true, exp:"50% of MI deaths occur in the first 2 hours, emphasizing the need for rapid prehospital response." },
+  { id:"cp74",  mod:"Cardio & Chest Pain", topic:"Chest Pain Basics",       type:"mc", diff:2, q:"Which finding helps distinguish MI from other causes of chest pain?", o:["Fever and cough","Pain relieved by rest and ECG changes","High blood sugar","High blood pressure"], a:1, exp:"MI features: sudden onset, squeezing pain, radiation, relieved initially by rest — confirmed by ECG (ST changes)." },
+
+  // Risk Factors — Extra
+  { id:"cp75",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:1, q:"How many contributing (secondary) risk factors are listed?", o:["2","3","4","5"], a:1, exp:"3 contributing risk factors: Diet, Lack of exercise, Obesity." },
+  { id:"cp76",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:2, q:"Which pair are BOTH primary risk factors for MI?", o:["Obesity and lack of exercise","Smoking and hypertension","Diet and obesity","Lack of exercise and age"], a:1, exp:"Primary risk factors: Age, Hereditary, Hypertension, Hypercholesterolemia, Smoking, Diabetes. Smoking and hypertension are both primary." },
+  { id:"cp77",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:2, q:"Arthrosclerosis in the Heart Score co-morbidities refers to:", o:["Inflammation of joints","Hardening and narrowing of arteries","Disease of the heart valves","Clotting disorder"], a:1, exp:"Arthrosclerosis (Atherosclerosis) = hardening/narrowing of arteries from plaque buildup — major MI risk factor." },
+  { id:"cp78",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"tf",  diff:1, q:"Diabetes is a primary risk factor for MI.", a:true, exp:"Diabetes is listed as a primary risk factor — high blood sugar damages blood vessel walls over time." },
+  { id:"cp79",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"tf",  diff:1, q:"Obesity is a primary (not contributing) risk factor for MI.", a:false, exp:"Obesity is a CONTRIBUTING (secondary) risk factor, along with diet and lack of exercise." },
+  { id:"cp80",  mod:"Cardio & Chest Pain", topic:"Risk Factors",            type:"mc", diff:3, q:"A patient who smokes, has hypertension, and diabetes has how many primary risk factors?", o:["1","2","3","4"], a:2, exp:"Smoking (1) + Hypertension (2) + Diabetes (3) = 3 primary risk factors." },
+
+  // Signs & Symptoms — Extra
+  { id:"cp81",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"Which area does MI chest pain NOT typically radiate to?", o:["Arm","Jaw","Neck","Leg"], a:3, exp:"MI pain radiates to arms, jaw, neck, and upper back — NOT to the legs." },
+  { id:"cp82",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:1, q:"Weakness, dizziness, and fainting in MI are caused by:", o:["High blood pressure","Reduced cardiac output and poor perfusion","Respiratory infection","Dehydration only"], a:1, exp:"Weakness, dizziness, and fainting in MI = reduced cardiac output → poor blood supply to brain and body." },
+  { id:"cp83",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"tf",  diff:2, q:"Chest pain relieved by rest is a feature of typical Angina.", a:true, exp:"T in OPQRST for chest pain = 'relieved with rest' — characteristic of stable Angina. MI pain typically persists at rest." },
+  { id:"cp84",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"Which symptom combination makes an MI diagnosis most likely?", o:["Fever, chills, productive cough","Sudden squeezing chest pain + radiation to arm + diaphoresis + dyspnea","Sharp pain worse on breathing + fever","Abdominal pain + diarrhea + vomiting"], a:1, exp:"Classic MI: sudden squeezing chest pain + radiation to arm/jaw + diaphoresis + dyspnea + nausea." },
+  { id:"cp85",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"'Epigastric pain' in MI refers to pain in the:", o:["Left chest","Upper abdomen","Lower abdomen","Right shoulder"], a:1, exp:"Epigastric = upper abdominal region — MI can present as 'stomach pain' causing delays in diagnosis." },
+  { id:"cp86",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:3, q:"Why does MI cause nausea and vomiting?", o:["Due to medications","Vagal nerve stimulation from myocardial ischemia","High blood sugar","Pulmonary congestion"], a:1, exp:"MI causes vagal (parasympathetic) stimulation → nausea, vomiting, and bradycardia in some patients." },
+  { id:"cp87",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"In the OPQRST for chest pain, Provocation includes:", o:["Cold weather only","Physical exertion and stress","Eating a large meal","Deep breathing"], a:1, exp:"Provocation = Physical exertion and stress are the triggers. Palliation = relieved with rest." },
+  { id:"cp88",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:2, q:"How many unifying symptoms of chest pain are listed?", o:["3","4","5","6"], a:2, exp:"5 unifying symptoms: Breathing difficulty, Dizziness, Sweating, Weakness, Vomiting." },
+  { id:"cp89",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"tf",  diff:1, q:"Diaphoresis means heavy sweating.", a:true, exp:"Diaphoresis = heavy/profuse sweating — caused by sympathetic nervous system activation during MI." },
+  { id:"cp90",  mod:"Cardio & Chest Pain", topic:"Signs & Symptoms",        type:"mc", diff:3, q:"A patient presents with sudden squeezing chest pain, arm radiation, and diaphoresis. Onset was sudden, provoked by exercise. Most likely diagnosis?", o:["Pulmonary embolism","Aortic dissection","Myocardial infarction","Pericardial effusion"], a:2, exp:"Sudden onset + squeezing quality + radiation + provoked by exercise + diaphoresis = classic MI presentation." },
+
+  // Heart Score — Extra
+  { id:"cp91",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"Heart Score 'Doubtful symptoms (1 or 2 symptoms)' gives a score of:", o:["0","1","2","3"], a:1, exp:"Signs & Symptoms scoring: Confirmed = 2, Doubtful (1 or 2 symptoms) = 1, No doubt = 0." },
+  { id:"cp92",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"'No Co-morbidity disorders' gives a Heart Score of:", o:["0","1","2","3"], a:0, exp:"Co-morbidity scoring: >3 diseases = 2, 1–2 diseases = 1, None = 0." },
+  { id:"cp93",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:2, q:"A 50-year-old with confirmed symptoms and no co-morbidities scores:", o:["1","2","3","4"], a:2, exp:"Confirmed symptoms (2) + Age 45–65 (1) + No co-morbidities (0) = Score 3 → Severe MI." },
+  { id:"cp94",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"A 44-year-old with no symptoms and no co-morbidities scores:", o:["0","1","2","3"], a:0, exp:"No symptoms (0) + Age <45 (0) + No co-morbidities (0) = Score 0 → Mild / Suspected MI." },
+  { id:"cp95",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"mc", diff:3, q:"How many co-morbidity disorders are listed in the Heart Score?", o:["5","6","7","8"], a:2, exp:"7 co-morbidity disorders: Family History, Hypertension, Hypercholesterol, Smoking, Diabetes, Obesity, Arthrosclerosis." },
+  { id:"cp96",  mod:"Cardio & Chest Pain", topic:"Heart Score",             type:"tf",  diff:2, q:"Heart Score categories are Signs & Symptoms, Age, and Co-morbidity disorders.", a:true, exp:"The 3 Heart Score categories: Signs & Symptoms (0–2), Age (0–2), Co-morbidity disorders (0–2). Max = 6." },
+
+  // Chest Pain Protocol & Triage — Extra
+  { id:"cp97",  mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:1, q:"What type of opinion is sought BEFORE ECG in the Chest Pain Protocol?", o:["Neurological opinion","Surgical opinion","Cardiology opinion by phone","Orthopaedic opinion"], a:2, exp:"Protocol: PHC/GH → Cardio opinion through phone → ECG → Confirm MI → Loading Dose." },
+  { id:"cp98",  mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"After the Loading Dose, what is the next step?", o:["Repeat ECG","Admission to ICU","Call 108 ambulance","Return home"], a:2, exp:"Loading Dose → Call 108 → Reach nearest Government GH." },
+  { id:"cp99",  mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"'ST Elevation MI' corresponds to triage category:", o:["N – Low Risk","I – Intermediate Risk","A – Advanced Risk","P – Priority Risk"], a:3, exp:"P = Priority Risk = Red triage = ST Elevation MI (STEMI) — most critical category." },
+  { id:"cp100", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"'Non-ST Elevation MI' corresponds to triage category:", o:["P – Priority Risk","A – Advanced Risk","I – Intermediate Risk","N – Low Risk"], a:1, exp:"A = Advanced Risk = Yellow = Non-ST Elevation MI (NSTEMI)." },
+  { id:"cp101", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"Priority Risk ECG finding: ST elevation must be more than:", o:["0.5 mm","1 mm","2 mm","3 mm"], a:1, exp:"Priority Risk criteria: ST elevation >1mm in ECG (plus LBBB, ST depression V1–V2)." },
+  { id:"cp102", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"Advanced Risk (A) includes patients with pain history within:", o:["12 hours","24 hours","48 hours","72 hours"], a:2, exp:"Advanced Risk: Pain >20 min, History of pain in last 48 hours, S & T wave changes in ECG." },
+  { id:"cp103", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"Which ECG finding is specific to Priority Risk (P) but NOT Advanced Risk (A)?", o:["S & T wave changes","Pain history in last 48 hrs","Left Bundle Branch Block","Pain >20 minutes"], a:2, exp:"Left Bundle Branch Block (LBBB) in ECG is a Priority Risk (P/STEMI) finding — not Advanced Risk." },
+  { id:"cp104", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"tf",  diff:2, q:"Both Priority Risk and Advanced Risk patients require Cardiac ICU admission.", a:true, exp:"Both P (Priority Risk) and A (Advanced Risk) → Loading Dose → Cardiac ICU admission." },
+  { id:"cp105", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:2, q:"The 4 PAIN triage categories in order of severity (highest to lowest) are:", o:["P, A, I, N","N, I, A, P","A, P, N, I","I, A, P, N"], a:0, exp:"P=Priority (highest/STEMI), A=Advanced (NSTEMI), I=Intermediate, N=Low/No MI (lowest)." },
+  { id:"cp106", mod:"Cardio & Chest Pain", topic:"Chest Pain Protocol",     type:"mc", diff:3, q:"PHC stands for:", o:["Primary Heart Care","Primary Health Centre","Pre-Hospital Care","Prehospital Cardiac Centre"], a:1, exp:"PHC = Primary Health Centre. The protocol directs patients to the nearest PHC or GH for initial assessment." },
+
+  // Loading Dose — Extra
+  { id:"cp107", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:1, q:"The three drugs in the Loading Dose are:", o:["Aspirin, Atenolol, Atorvastatin","Aspirin, Clopidogrel, Atorvastatin","Aspirin, Clopidogrel, Amlodipine","Warfarin, Aspirin, Atorvastatin"], a:1, exp:"Loading Dose: Aspirin (anti-platelet) + Clopidogrel (anti-coagulant) + Atorvastatin (antihyperlipidemic)." },
+  { id:"cp108", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Why is Aspirin given in MI Loading Dose?", o:["To reduce fever","To prevent platelet aggregation (clot formation)","To lower cholesterol","To lower blood pressure"], a:1, exp:"Aspirin = Anti-Platelet — prevents platelets from sticking together and forming clots in coronary arteries." },
+  { id:"cp109", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Why is Atorvastatin given in MI Loading Dose?", o:["To prevent platelet clumping","To reduce blood pressure","To lower cholesterol and stabilize plaques","To dissolve blood clots"], a:2, exp:"Atorvastatin (Antihyperlipidemic) lowers cholesterol and stabilizes arterial plaques — reduces further clot risk." },
+  { id:"cp110", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"Why is Clopidogrel given in MI Loading Dose?", o:["To dissolve clot","To prevent new clot formation (anti-coagulant)","To lower cholesterol","To reduce fever"], a:1, exp:"Clopidogrel = Anti-Coagulant — prevents new blood clot formation in coronary vessels." },
+  { id:"cp111", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:3, q:"Total number of tablets given in the complete Loading Dose:", o:["6 tablets","8 tablets","10 tablets","12 tablets"], a:2, exp:"Aspirin ×2 + Clopidogrel ×4 + Atorvastatin ×4 = 10 tablets total." },
+  { id:"cp112", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:3, q:"The Loading Dose is given AFTER which step?", o:["After calling 108","After reaching hospital","After confirming MI on ECG","At the scene before any assessment"], a:2, exp:"Protocol: Confirm MI (via ECG) → Loading Dose → Call 108. ECG confirmation must come before medication." },
+  { id:"cp113", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"tf",  diff:2, q:"Clopidogrel Loading Dose and Aspirin Loading Dose are both 300 mg.", a:true, exp:"Aspirin: 150mg ×2 = 300mg. Clopidogrel: 75mg ×4 = 300mg. Both = 300mg." },
+  { id:"cp114", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"tf",  diff:2, q:"Atorvastatin Loading Dose is 80 mg (4 tablets of 20 mg).", a:true, exp:"Atorvastatin: 20mg ×4 = 80mg. Less total mg than aspirin and clopidogrel." },
+  { id:"cp115", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:3, q:"Which drug in the Loading Dose has the LOWEST total dose in mg?", o:["Aspirin","Clopidogrel","Atorvastatin","All equal"], a:2, exp:"Atorvastatin = 80mg total. Aspirin = 300mg. Clopidogrel = 300mg. Atorvastatin has the lowest." },
+  { id:"cp116", mod:"Cardio & Chest Pain", topic:"Loading Dose",            type:"mc", diff:2, q:"The term 'Cardio-Protective' Loading Dose means:", o:["Medication that cures heart disease","Medication that protects the cardiac muscle during and after MI","Medication to lower blood pressure","Medication to stop chest pain only"], a:1, exp:"Cardio-Protective = the combination of medications that protect heart muscle from further damage during MI." },
+];
+  </script>
+
+  <!-- React 18 + ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel standalone for JSX transpilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- App logic (JSX — transpiled in-browser by Babel) -->
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useRef } = React;
+
+
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const shuffle  = a => [...a].sort(() => Math.random() - 0.5);
+const TIMER    = { easy:30, medium:20, hard:10 };
+const DIFFS    = { easy:[1], medium:[1,2], hard:[1,2,3] };
+const MODS     = ["All Modules","Vital Signs","CPR","Airway & Breathing","Trauma Assessment","Cardio & Chest Pain"];
+const D_LABEL  = { easy:"Easy", medium:"Medium", hard:"Hard" };
+
+const MOD_META = {
+  "All Modules":         { icon:"⚕️", col:"#0ea5e9", grad:"linear-gradient(135deg,#0ea5e9,#6366f1)", light:"#e0f2fe" },
+  "Vital Signs":         { icon:"💓", col:"#ec4899", grad:"linear-gradient(135deg,#ec4899,#f43f5e)", light:"#fce7f3" },
+  "CPR":                 { icon:"🫀", col:"#ef4444", grad:"linear-gradient(135deg,#ef4444,#dc2626)", light:"#fee2e2" },
+  "Airway & Breathing":  { icon:"🫁", col:"#10b981", grad:"linear-gradient(135deg,#10b981,#059669)", light:"#d1fae5" },
+  "Trauma Assessment":   { icon:"🚑", col:"#f97316", grad:"linear-gradient(135deg,#f97316,#ea580c)", light:"#ffedd5" },
+  "Cardio & Chest Pain": { icon:"❤️", col:"#f43f5e", grad:"linear-gradient(135deg,#f43f5e,#e11d48)", light:"#ffe4e6" },
+};
+
+const ACHIEVEMENTS = [
+  { id:"first_quiz",  icon:"🎯", title:"First Responder",   desc:"Complete your first quiz",              check:(h)=>h.length>=1 },
+  { id:"perfect",     icon:"💯", title:"Perfect Score",     desc:"Score 100% on any quiz",                check:(h)=>h.some(s=>s.pct===100) },
+  { id:"streak5",     icon:"🔥", title:"On Fire",           desc:"Hit a 5× answer streak",                check:(h)=>h.some(s=>(s.maxStreak||0)>=5) },
+  { id:"sessions10",  icon:"📚", title:"Dedicated Student", desc:"Complete 10 sessions",                  check:(h)=>h.length>=10 },
+  { id:"sessions25",  icon:"🎓", title:"EMT Candidate",     desc:"Complete 25 sessions",                  check:(h)=>h.length>=25 },
+  { id:"all_modules", icon:"⚕️", title:"Full Spectrum",     desc:"Study all 5 subject modules",           check:(h)=>new Set(h.map(s=>s.mod).filter(m=>MODS.slice(1).includes(m))).size>=5 },
+  { id:"hard_pass",   icon:"💪", title:"Under Pressure",    desc:"Pass (≥70%) on Hard difficulty",        check:(h)=>h.some(s=>s.diff==="hard"&&s.pct>=70) },
+  { id:"speed_demon", icon:"⚡", title:"Speed Demon",       desc:"Finish 10+ Qs in under 90s",            check:(h)=>h.some(s=>s.total>=10&&s.secs>0&&s.secs<90) },
+  { id:"bookworm",    icon:"🔖", title:"Bookworm",          desc:"Bookmark 10 questions",                 check:(h,bm)=>bm.length>=10 },
+  { id:"exampass",    icon:"📝", title:"Exam Ready",        desc:"Pass (≥70%) in Exam mode",              check:(h)=>h.some(s=>s.mode==="exam"&&s.pct>=70) },
+];
+
+// ─── CSS ─────────────────────────────────────────────────────────────────────
+const CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+  *, *::before, *::after { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:#f1f5f9; font-family:'Plus Jakarta Sans',sans-serif; }
+
+  @keyframes fadeUp  { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes slideIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+  @keyframes popIn   { 0%{opacity:0;transform:scale(.65)} 65%{transform:scale(1.1)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes ringFill{ from{stroke-dasharray:0 300} }
+  @keyframes barGrow { from{width:0} }
+  @keyframes toastIn { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes toastOut{ from{opacity:1} to{opacity:0;transform:translateY(-12px)} }
+  @keyframes fall    { from{transform:translateY(-20px) rotate(0deg)} to{transform:translateY(110vh) rotate(540deg)} }
+
+  .fadeUp  { animation:fadeUp  .38s cubic-bezier(.16,1,.3,1) both; }
+  .slideIn { animation:slideIn .28s cubic-bezier(.16,1,.3,1) both; }
+  .popIn   { animation:popIn   .4s  cubic-bezier(.34,1.56,.64,1) both; }
+  .ring    { animation:ringFill 1.2s ease both; }
+  .bar     { animation:barGrow  .9s  cubic-bezier(.16,1,.3,1) both; }
+
+  .s1{animation-delay:.04s} .s2{animation-delay:.08s} .s3{animation-delay:.12s}
+  .s4{animation-delay:.16s} .s5{animation-delay:.20s} .s6{animation-delay:.24s}
+
+  .lift { transition:transform .2s ease,box-shadow .2s ease; cursor:pointer; }
+  .lift:hover { transform:translateY(-3px); box-shadow:0 16px 40px rgba(0,0,0,.12)!important; }
+
+  .opt { transition:all .16s ease; cursor:pointer; }
+  .opt:not([disabled]):hover {
+    background:rgba(14,165,233,.07)!important;
+    border-color:rgba(14,165,233,.5)!important;
+    color:#0369a1!important;
+    transform:translateX(4px);
+  }
+  .pill { transition:all .14s ease; }
+  .pill:hover { filter:brightness(.92); }
+
+  ::-webkit-scrollbar { width:4px; }
+  ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:99px; }
+`;
+
+// ─── Confetti ─────────────────────────────────────────────────────────────────
+function Confetti() {
+  const COLS = ["#0ea5e9","#6366f1","#10b981","#f59e0b","#ec4899","#f97316","#8b5cf6"];
+  const pieces = Array.from({length:48}, (_, i) => ({
+    col:  COLS[i % COLS.length],
+    left: Math.random() * 100,
+    delay: Math.random() * 1.6,
+    dur:  2.4 + Math.random() * 1.4,
+    size: 6 + Math.random() * 8,
+    round: i % 3 !== 1,
+  }));
+  return (
+    <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:9999,overflow:"hidden"}}>
+      {pieces.map((p, i) => (
+        <div key={i} style={{
+          position:"absolute", top:-24, left:p.left+"%",
+          width:p.size, height:p.size, background:p.col,
+          borderRadius: p.round ? "50%" : "2px",
+          animation:`fall ${p.dur}s ${p.delay}s ease-in forwards`,
+          opacity:0.9,
+        }}/>
+      ))}
+    </div>
+  );
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function Toast({ msg }) {
+  if (!msg) return null;
+  return (
+    <div style={{
+      position:"fixed", bottom:90, left:"50%", transform:"translateX(-50%)",
+      background:"#1e293b", color:"#fff", borderRadius:16, padding:"14px 20px",
+      display:"flex", alignItems:"center", gap:12, zIndex:9998,
+      boxShadow:"0 8px 32px rgba(0,0,0,.28)", minWidth:240, maxWidth:340,
+      animation: msg.out ? "toastOut .3s ease both" : "toastIn .35s cubic-bezier(.34,1.56,.64,1) both",
+    }}>
+      <span style={{fontSize:28, flexShrink:0}}>{msg.icon}</span>
+      <div>
+        <div style={{fontWeight:800, fontSize:13}}>{msg.title}</div>
+        <div style={{color:"rgba(255,255,255,.6)", fontSize:11, marginTop:2}}>{msg.desc}</div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Bottom Nav ───────────────────────────────────────────────────────────────
+function BottomNav({ tab, onTab }) {
+  const items = [
+    {id:"home",icon:"🏠",label:"Home"},
+    {id:"study",icon:"📖",label:"Study"},
+    {id:"stats",icon:"📊",label:"Stats"},
+    {id:"awards",icon:"🏆",label:"Awards"},
+  ];
+  return (
+    <div style={{
+      position:"fixed", bottom:0, left:0, right:0, zIndex:100,
+      background:"rgba(255,255,255,.96)", backdropFilter:"blur(16px)",
+      borderTop:"1px solid rgba(0,0,0,.06)",
+      display:"flex",
+      padding:"8px 0 max(8px,env(safe-area-inset-bottom))",
+    }}>
+      {items.map(it => (
+        <button key={it.id} onClick={() => onTab(it.id)}
+          style={{
+            flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:2,
+            background:"none", border:"none", cursor:"pointer", padding:"4px 0",
+            color: tab===it.id ? "#0ea5e9" : "#94a3b8",
+            transition:"color .15s",
+          }}>
+          <span style={{fontSize:20}}>{it.icon}</span>
+          <span style={{fontSize:10, fontWeight: tab===it.id?800:600}}>{it.label}</span>
+          {tab===it.id && (
+            <div style={{width:18, height:3, borderRadius:99, background:"#0ea5e9", marginTop:1}}/>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Layout atoms ─────────────────────────────────────────────────────────────
+function Shell({ children, bg, noNav }) {
+  return (
+    <div style={{
+      minHeight:"100vh", background:bg||"#f1f5f9",
+      fontFamily:"'Plus Jakarta Sans',sans-serif",
+      paddingBottom: noNav ? 0 : 80,
+    }}>
+      <style>{CSS}</style>
+      {children}
+    </div>
+  );
+}
+
+function Page({ children }) {
+  return (
+    <div style={{maxWidth:580, margin:"0 auto", padding:"0 16px"}}>
+      {children}
+    </div>
+  );
+}
+
+function Card({ children, style:s, className, onClick }) {
+  return (
+    <div onClick={onClick} className={className}
+      style={{background:"#fff", borderRadius:20, padding:"18px",
+        boxShadow:"0 2px 10px rgba(0,0,0,.06)", border:"1px solid rgba(0,0,0,.05)", ...s}}>
+      {children}
+    </div>
+  );
+}
+
+function SectionHead({ children }) {
+  return (
+    <div style={{display:"flex", alignItems:"center", gap:10, margin:"8px 0 4px"}}>
+      <span style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:2,
+        textTransform:"uppercase", whiteSpace:"nowrap"}}>{children}</span>
+      <div style={{flex:1, height:1, background:"linear-gradient(90deg,#e2e8f0,transparent)"}}/>
+    </div>
+  );
+}
+
+function Badge({ children, color, bg }) {
+  const c = color || "#0ea5e9";
+  return (
+    <span style={{background:bg||c+"18", color:c, border:"1px solid "+c+"28",
+      borderRadius:99, padding:"3px 10px", fontSize:10, fontWeight:700}}>
+      {children}
+    </span>
+  );
+}
+
+function Btn({ children, onClick, variant, size, disabled, full, style:s }) {
+  const v = variant || "primary";
+  const sz = size || "md";
+  const base = {
+    border:"none", borderRadius:14, fontWeight:700,
+    cursor: disabled ? "not-allowed" : "pointer",
+    fontFamily:"inherit", transition:"all .18s ease",
+    display:"inline-flex", alignItems:"center", justifyContent:"center", gap:6,
+    opacity: disabled ? .45 : 1,
+    width: full ? "100%" : undefined,
+  };
+  const SIZES = {
+    sm:{padding:"8px 16px", fontSize:13},
+    md:{padding:"13px 22px", fontSize:14},
+    lg:{padding:"15px 26px", fontSize:15},
+  };
+  const VARS = {
+    primary: {background:"linear-gradient(135deg,#0ea5e9,#6366f1)", color:"#fff", boxShadow:"0 6px 20px rgba(14,165,233,.28)"},
+    ghost:   {background:"rgba(0,0,0,.04)", color:"#64748b", boxShadow:"none"},
+    outline: {background:"transparent", border:"1.5px solid rgba(0,0,0,.1)", color:"#475569", boxShadow:"none"},
+    danger:  {background:"rgba(239,68,68,.08)", border:"1px solid rgba(239,68,68,.2)", color:"#ef4444", boxShadow:"none"},
+    success: {background:"rgba(16,185,129,.08)", border:"1px solid rgba(16,185,129,.2)", color:"#10b981", boxShadow:"none"},
+  };
+  return (
+    <button onClick={onClick} disabled={disabled}
+      style={{...base, ...SIZES[sz], ...VARS[v], ...s}}>
+      {children}
+    </button>
+  );
+}
+
+function ProgressBar({ val, total, col, h }) {
+  const ht = h || 5;
+  const pct = total > 0 ? Math.min(100, Math.round(val / total * 100)) : 0;
+  return (
+    <div style={{height:ht, background:"rgba(0,0,0,.06)", borderRadius:99, overflow:"hidden"}}>
+      <div className="bar" style={{height:"100%", width:pct+"%",
+        background:col||"#0ea5e9", borderRadius:99}}/>
+    </div>
+  );
+}
+
+function TimerRing({ total, left }) {
+  const R = 24, C = 2*Math.PI*R, ratio = left/total;
+  const col = ratio>.55?"#0ea5e9":ratio>.25?"#f59e0b":"#ef4444";
+  return (
+    <div style={{position:"relative", width:58, height:58, flexShrink:0}}>
+      <svg width="58" height="58" style={{transform:"rotate(-90deg)"}}>
+        <circle cx="29" cy="29" r={R} fill="none" stroke="rgba(0,0,0,.07)" strokeWidth="4"/>
+        <circle cx="29" cy="29" r={R} fill="none" stroke={col} strokeWidth="4"
+          strokeDasharray={(C*ratio)+" "+C} strokeLinecap="round"
+          style={{transition:"stroke-dasharray 1s linear, stroke .4s"}}/>
+      </svg>
+      <div style={{position:"absolute", inset:0, display:"flex", alignItems:"center",
+        justifyContent:"center", color:col, fontSize:14, fontWeight:800}}>{left}</div>
+    </div>
+  );
+}
+
+function ScoreDonut({ pct, score, total }) {
+  const R = 46, C = 2*Math.PI*R;
+  const col = pct>=.7?"#10b981":pct>=.5?"#f59e0b":"#ef4444";
+  return (
+    <div style={{position:"relative", width:120, height:120, flexShrink:0}}>
+      <svg width="120" height="120" style={{transform:"rotate(-90deg)"}}>
+        <circle cx="60" cy="60" r={R} fill="none" stroke="rgba(0,0,0,.07)" strokeWidth="9"/>
+        <circle cx="60" cy="60" r={R} fill="none" stroke={col} strokeWidth="9"
+          strokeDasharray={(C*pct)+" "+C} strokeLinecap="round"
+          className="ring" style={{transition:"stroke-dasharray 1.4s ease"}}/>
+      </svg>
+      <div style={{position:"absolute", inset:0, display:"flex", flexDirection:"column",
+        alignItems:"center", justifyContent:"center"}}>
+        <span style={{color:col, fontSize:28, fontWeight:900, lineHeight:1}}>{Math.round(pct*100)}%</span>
+        <span style={{color:"#94a3b8", fontSize:11, marginTop:2}}>{score}/{total}</span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Answer options ───────────────────────────────────────────────────────────
+function MCOpt({ opt, i, q, locked, picked, onPick, examPicked, examMode }) {
+  const disabled = locked && !examMode;
+  let extra = {};
+  if (locked && !examMode) {
+    if (i === q.a)        extra = {background:"rgba(16,185,129,.1)", borderColor:"#10b981", color:"#065f46"};
+    else if (i === picked) extra = {background:"rgba(239,68,68,.08)", borderColor:"#ef4444", color:"#991b1b"};
+    else                   extra = {opacity:.3};
+  }
+  if (examMode && examPicked === i) extra = {background:"rgba(245,158,11,.1)", borderColor:"#f59e0b", color:"#92400e"};
+  const iconBg  = locked&&!examMode&&i===q.a ? "#10b981" : examMode&&examPicked===i ? "#f59e0b" : "#f1f5f9";
+  const iconCol = locked&&!examMode&&i===q.a ? "#fff"    : examMode&&examPicked===i ? "#fff"    : "#64748b";
+  const iconLbl = locked&&!examMode&&i===q.a ? "✓"       : locked&&!examMode&&i===picked&&i!==q.a ? "✗" : String.fromCharCode(65+i);
+  return (
+    <button disabled={disabled} onClick={() => onPick(i)}
+      className={disabled ? "" : "opt"}
+      style={{display:"flex", alignItems:"center", gap:12, width:"100%",
+        background:"#fff", border:"1.5px solid #e9ecef", borderRadius:14,
+        padding:"13px 15px", color:"#374151", fontSize:14, textAlign:"left",
+        boxShadow:"0 1px 3px rgba(0,0,0,.04)", ...extra}}>
+      <span style={{width:30, height:30, borderRadius:10, background:iconBg, color:iconCol,
+        display:"flex", alignItems:"center", justifyContent:"center",
+        fontSize:11, fontWeight:800, flexShrink:0, transition:"all .2s"}}>
+        {iconLbl}
+      </span>
+      <span style={{flex:1, lineHeight:1.5}}>{opt}</span>
+    </button>
+  );
+}
+
+function TFOpt({ val, q, locked, picked, onPick, examPicked, examMode }) {
+  const disabled = locked && !examMode;
+  let extra = {};
+  if (locked && !examMode) {
+    if (val === q.a)        extra = {background:"rgba(16,185,129,.1)", borderColor:"#10b981"};
+    else if (val === picked) extra = {background:"rgba(239,68,68,.08)", borderColor:"#ef4444"};
+    else                     extra = {opacity:.3};
+  }
+  if (examMode && examPicked === val) extra = {background:"rgba(245,158,11,.1)", borderColor:"#f59e0b"};
+  return (
+    <button disabled={disabled} onClick={() => onPick(val)}
+      className={disabled ? "" : "opt"}
+      style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:10,
+        background:"#fff", border:"1.5px solid #e9ecef", borderRadius:18, padding:"22px 16px",
+        cursor:"pointer", transition:"all .18s", boxShadow:"0 1px 4px rgba(0,0,0,.05)", ...extra}}>
+      <span style={{fontSize:36}}>{val ? "✅" : "❌"}</span>
+      <span style={{fontWeight:700, fontSize:15, color:"#374151"}}>{val ? "True" : "False"}</span>
+    </button>
+  );
+}
+
+function Options({ q, locked, picked, onPick, examPicked, examMode }) {
+  if (q.type === "mc") {
+    return (
+      <div style={{display:"flex", flexDirection:"column", gap:9}}>
+        {q.o.map((opt, i) => (
+          <MCOpt key={i} opt={opt} i={i} q={q} locked={locked} picked={picked}
+            onPick={onPick} examPicked={examPicked} examMode={examMode}/>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div style={{display:"flex", gap:12}}>
+      {[true, false].map(val => (
+        <TFOpt key={String(val)} val={val} q={q} locked={locked} picked={picked}
+          onPick={onPick} examPicked={examPicked} examMode={examMode}/>
+      ))}
+    </div>
+  );
+}
+
+// ─── Settings components ──────────────────────────────────────────────────────
+function SPill({ active, onClick, children }) {
+  return (
+    <button onClick={onClick} className="pill"
+      style={{background:active?"#0ea5e9":"#f8fafc", border:"1.5px solid "+(active?"#0ea5e9":"#e2e8f0"),
+        borderRadius:99, padding:"7px 15px", color:active?"#fff":"#64748b",
+        fontSize:12, fontWeight:600, cursor:"pointer", whiteSpace:"nowrap", transition:"all .15s"}}>
+      {children}
+    </button>
+  );
+}
+
+function SGroup({ label, children }) {
+  return (
+    <div>
+      <p style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:1.5,
+        textTransform:"uppercase", margin:"0 0 8px"}}>{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function ModChip({ mod }) {
+  const m = MOD_META[mod] || MOD_META["All Modules"];
+  return <Badge color={m.col}>{m.icon} {mod}</Badge>;
+}
+
+function TopicChip({ topic }) {
+  return (
+    <span style={{background:"#f8fafc", color:"#64748b", border:"1px solid #e2e8f0",
+      borderRadius:99, padding:"3px 12px", fontSize:10, fontWeight:600}}>
+      {topic}
+    </span>
+  );
+}
+
+// ─── Stats Screen ─────────────────────────────────────────────────────────────
+function StatsScreen({ history }) {
+  if (!history.length) {
+    return (
+      <Shell>
+        <Page>
+          <div style={{paddingTop:80, textAlign:"center"}}>
+            <div style={{fontSize:60, marginBottom:16}}>📊</div>
+            <h2 style={{color:"#1e293b", fontWeight:800, margin:"0 0 8px"}}>No data yet</h2>
+            <p style={{color:"#94a3b8", fontSize:14}}>Complete a quiz to see stats</p>
+          </div>
+        </Page>
+      </Shell>
+    );
+  }
+
+  const totalQ    = history.reduce((s,h) => s+h.total, 0);
+  const totalCorr = history.reduce((s,h) => s+Math.round((h.pct/100)*h.total), 0);
+  const acc       = totalQ>0 ? Math.round(totalCorr/totalQ*100) : 0;
+  const best      = Math.max(...history.map(h=>h.pct));
+  const studyMin  = Math.round(history.reduce((s,h)=>s+(h.secs||0),0)/60);
+  const recent    = [...history].slice(0,10).reverse();
+
+  const modStats = MODS.slice(1).map(m => {
+    const done = history.filter(h=>h.mod===m);
+    if (!done.length) return null;
+    return {m, avg:Math.round(done.reduce((s,h)=>s+h.pct,0)/done.length), sessions:done.length};
+  }).filter(Boolean).sort((a,b) => b.avg-a.avg);
+
+  return (
+    <Shell>
+      <div style={{background:"linear-gradient(135deg,#0f172a,#1e1b4b)", padding:"28px 16px 48px", position:"relative", overflow:"hidden"}}>
+        <div style={{position:"absolute", top:-50, right:-50, width:180, height:180, borderRadius:"50%", background:"rgba(99,102,241,.18)"}}/>
+        <Page>
+          <h2 className="fadeUp" style={{color:"#fff", fontWeight:900, fontSize:22, margin:"0 0 20px"}}>📊 Your Stats</h2>
+          <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:10}}>
+            {[
+              {l:"Overall Accuracy", v:acc+"%",     i:"🎯", c:"#38bdf8"},
+              {l:"Best Score",       v:best+"%",    i:"🏆", c:"#fbbf24"},
+              {l:"Questions Done",   v:totalQ,      i:"✅", c:"#34d399"},
+              {l:"Study Time",       v:studyMin+"m",i:"⏱️", c:"#a78bfa"},
+            ].map((s,i) => (
+              <div key={i} className={"fadeUp s"+(i+1)}
+                style={{background:"rgba(255,255,255,.1)", borderRadius:16, padding:"16px 14px",
+                  backdropFilter:"blur(10px)", border:"1px solid rgba(255,255,255,.1)"}}>
+                <div style={{fontSize:22, marginBottom:6}}>{s.i}</div>
+                <div style={{color:s.c, fontSize:22, fontWeight:900, lineHeight:1}}>{s.v}</div>
+                <div style={{color:"rgba(255,255,255,.45)", fontSize:10, marginTop:4}}>{s.l}</div>
+              </div>
+            ))}
+          </div>
+        </Page>
+      </div>
+
+      <Page>
+        <div style={{marginTop:-24, display:"flex", flexDirection:"column", gap:16}}>
+
+          {recent.length >= 2 && (
+            <Card>
+              <p style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:1.5,
+                textTransform:"uppercase", margin:"0 0 14px"}}>Score Trend</p>
+              <div style={{display:"flex", alignItems:"flex-end", gap:5, height:64}}>
+                {recent.map((h,i) => {
+                  const c = h.pct>=70?"#10b981":h.pct>=50?"#f59e0b":"#ef4444";
+                  return (
+                    <div key={i} style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3}}>
+                      <div style={{width:"100%", height:Math.max(6, h.pct*.6), background:c, borderRadius:"3px 3px 2px 2px"}}/>
+                      <span style={{color:"#cbd5e1", fontSize:8, fontWeight:700}}>{h.pct}%</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
+          {modStats.length > 0 && (
+            <Card>
+              <p style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:1.5,
+                textTransform:"uppercase", margin:"0 0 14px"}}>Module Performance</p>
+              <div style={{display:"flex", flexDirection:"column", gap:12}}>
+                {modStats.map(({m,avg,sessions}) => {
+                  const meta = MOD_META[m];
+                  const c = avg>=70?"#10b981":avg>=50?"#f59e0b":"#ef4444";
+                  return (
+                    <div key={m}>
+                      <div style={{display:"flex", justifyContent:"space-between", marginBottom:6}}>
+                        <span style={{fontSize:13, fontWeight:600, color:"#374151"}}>{meta.icon} {m}</span>
+                        <div style={{display:"flex", gap:8, alignItems:"center"}}>
+                          <span style={{color:"#94a3b8", fontSize:11}}>{sessions} sessions</span>
+                          <span style={{color:c, fontWeight:800, fontSize:13}}>{avg}%</span>
+                        </div>
+                      </div>
+                      <ProgressBar val={avg} total={100} col={c} h={7}/>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
+          <div>
+            <SectionHead>All Sessions ({history.length})</SectionHead>
+            <div style={{display:"flex", flexDirection:"column", gap:8, marginTop:10}}>
+              {history.slice(0,8).map((h,i) => {
+                const c = h.pct>=70?"#10b981":h.pct>=50?"#f59e0b":"#ef4444";
+                return (
+                  <div key={i} style={{background:"#fff", borderRadius:14, padding:"12px 16px",
+                    display:"flex", justifyContent:"space-between", alignItems:"center",
+                    boxShadow:"0 1px 4px rgba(0,0,0,.05)", borderLeft:"4px solid "+c}}>
+                    <div>
+                      <div style={{color:"#1e293b", fontSize:13, fontWeight:600}}>
+                        {(MOD_META[h.mod]||MOD_META["All Modules"]).icon} {h.mod}
+                      </div>
+                      <div style={{color:"#94a3b8", fontSize:11, marginTop:2}}>
+                        {h.date} · {D_LABEL[h.diff]||h.diff} · {h.mode||"quiz"}{h.secs?" · "+h.secs+"s":""}
+                      </div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{color:c, fontSize:20, fontWeight:900}}>{h.pct}%</div>
+                      <div style={{color:"#94a3b8", fontSize:11}}>{h.score||"?"}/{h.total}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </Page>
+    </Shell>
+  );
+}
+
+// ─── Awards Screen ─────────────────────────────────────────────────────────────
+function AwardsScreen({ unlocked }) {
+  const got = unlocked.length, total = ACHIEVEMENTS.length;
+  return (
+    <Shell>
+      <div style={{background:"linear-gradient(135deg,#451a03,#92400e,#d97706)",
+        padding:"28px 16px 48px", position:"relative", overflow:"hidden"}}>
+        <div style={{position:"absolute", top:-40, right:-40, width:150, height:150,
+          borderRadius:"50%", background:"rgba(251,191,36,.2)"}}/>
+        <Page>
+          <h2 className="fadeUp" style={{color:"#fff", fontWeight:900, fontSize:22, margin:"0 0 8px"}}>🏆 Achievements</h2>
+          <p style={{color:"rgba(255,255,255,.7)", fontSize:13, margin:"0 0 16px"}}>{got} of {total} unlocked</p>
+          <div style={{background:"rgba(255,255,255,.15)", borderRadius:12, padding:"10px 14px", backdropFilter:"blur(10px)"}}>
+            <ProgressBar val={got} total={total} col="#fbbf24" h={8}/>
+            <div style={{color:"rgba(255,255,255,.7)", fontSize:11, marginTop:6, textAlign:"right"}}>
+              {Math.round(got/total*100)}% complete
+            </div>
+          </div>
+        </Page>
+      </div>
+      <Page>
+        <div style={{marginTop:-20, display:"flex", flexDirection:"column", gap:10}}>
+          {ACHIEVEMENTS.map(a => {
+            const done = unlocked.includes(a.id);
+            return (
+              <div key={a.id} style={{
+                background: done?"#fff":"#f8fafc",
+                borderRadius:16, padding:"16px",
+                display:"flex", alignItems:"center", gap:14,
+                boxShadow: done?"0 2px 12px rgba(0,0,0,.07)":"none",
+                border: "1.5px solid "+(done?"rgba(251,191,36,.35)":"#f1f5f9"),
+                opacity: done ? 1 : .55,
+                transition:"all .3s",
+              }}>
+                <div style={{
+                  width:52, height:52, borderRadius:16, flexShrink:0,
+                  background: done?"linear-gradient(135deg,#fef3c7,#fde68a)":"#f1f5f9",
+                  display:"flex", alignItems:"center", justifyContent:"center", fontSize:26,
+                  boxShadow: done?"0 4px 12px rgba(251,191,36,.3)":"none",
+                }}>
+                  {done ? a.icon : "🔒"}
+                </div>
+                <div style={{flex:1}}>
+                  <div style={{color:done?"#1e293b":"#94a3b8", fontWeight:800, fontSize:14}}>{a.title}</div>
+                  <div style={{color:done?"#64748b":"#cbd5e1", fontSize:12, marginTop:3}}>{a.desc}</div>
+                </div>
+                {done && <span style={{color:"#f59e0b", fontSize:18}}>★</span>}
+              </div>
+            );
+          })}
+        </div>
+      </Page>
+    </Shell>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  MAIN APP
+// ══════════════════════════════════════════════════════════════════════════════
+function App() {
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [tab,       setTab]       = useState("home");   // home|study|stats|awards
+  const [screen,    setScreen]    = useState("home");   // home|settings|quiz|result
+  const [cfg,       setCfg]       = useState({ mod:"All Modules", topic:"All Topics", type:"all", diff:"medium", count:10, mode:"quiz" });
+  const [questions, setQuestions] = useState([]);
+  const [idx,       setIdx]       = useState(0);
+  const [picked,    setPicked]    = useState(null);
+  const [locked,    setLocked]    = useState(false);
+  const [score,     setScore]     = useState(0);
+  const [streak,    setStreak]    = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
+  const [log,       setLog]       = useState([]);
+  const [timeLeft,  setTimeLeft]  = useState(20);
+  const [elapsed,   setElapsed]   = useState(0);
+  const [history,   setHistory]   = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [flipped,   setFlipped]   = useState(false);
+  const [examLog,   setExamLog]   = useState([]);
+  const [errors,    setErrors]    = useState({});
+  const [unlocked,  setUnlocked]  = useState([]);
+  const [toast,     setToast]     = useState(null);
+  const [confetti,  setConfetti]  = useState(false);
+
+  // ── Refs ───────────────────────────────────────────────────────────────────
+  const timerRef  = useRef(null);
+  const startRef  = useRef(null);
+  const lockedRef = useRef(false);
+  const idxRef    = useRef(0);
+  const qsRef     = useRef([]);
+  const logRef    = useRef([]);
+
+  lockedRef.current = locked;
+  idxRef.current    = idx;
+  qsRef.current     = questions;
+  logRef.current    = log;
+
+  // ── Load persisted data ────────────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const h = await window.storage.get("emt-history");   if (h) setHistory(JSON.parse(h.value));
+        const b = await window.storage.get("emt-bookmarks"); if (b) setBookmarks(JSON.parse(b.value));
+        const e = await window.storage.get("emt-errors");    if (e) setErrors(JSON.parse(e.value));
+        const u = await window.storage.get("emt-unlocked");  if (u) setUnlocked(JSON.parse(u.value));
+      } catch {}
+    })();
+  }, []);
+
+  // ── Toast helper ───────────────────────────────────────────────────────────
+  const showToast = (t) => {
+    setToast({...t, out:false});
+    setTimeout(() => setToast(p => p ? {...p, out:true} : null), 3200);
+    setTimeout(() => setToast(null), 3600);
+  };
+
+  // ── Achievement check ──────────────────────────────────────────────────────
+  const checkAchievements = async (newHist, newBm, curUnlocked) => {
+    const newlyGot = ACHIEVEMENTS.filter(a => !curUnlocked.includes(a.id) && a.check(newHist, newBm));
+    if (!newlyGot.length) return curUnlocked;
+    const next = [...curUnlocked, ...newlyGot.map(a => a.id)];
+    setUnlocked(next);
+    try { await window.storage.set("emt-unlocked", JSON.stringify(next)); } catch {}
+    showToast({icon:newlyGot[0].icon, title:"Achievement Unlocked!", desc:newlyGot[0].title});
+    return next;
+  };
+
+  // ── Persist helpers ────────────────────────────────────────────────────────
+  const saveHistory = async (entry) => {
+    const next = [entry, ...history].slice(0, 50);
+    setHistory(next);
+    try { await window.storage.set("emt-history", JSON.stringify(next)); } catch {}
+    return next;
+  };
+
+  const toggleBookmark = async (qid) => {
+    const next = bookmarks.includes(qid) ? bookmarks.filter(b=>b!==qid) : [...bookmarks, qid];
+    setBookmarks(next);
+    try { await window.storage.set("emt-bookmarks", JSON.stringify(next)); } catch {}
+    await checkAchievements(history, next, unlocked);
+  };
+
+  const updateErrors = async (finishedLog) => {
+    const updated = {...errors};
+    finishedLog.forEach(l => { if (!l.correct) updated[l.q.id] = (updated[l.q.id]||0)+1; });
+    setErrors(updated);
+    try { await window.storage.set("emt-errors", JSON.stringify(updated)); } catch {}
+  };
+
+  // ── Timer ──────────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (screen !== "quiz" || locked || cfg.mode !== "quiz") return;
+    clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimeLeft(tv => { if (tv<=1) { lockAnswer(null); return 0; } return tv-1; });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, [screen, idx, locked, cfg.mode]); // eslint-disable-line
+
+  // ── Lock answer ────────────────────────────────────────────────────────────
+  const lockAnswer = (val) => {
+    if (lockedRef.current) return;
+    clearInterval(timerRef.current);
+    const q = qsRef.current[idxRef.current];
+    if (!q) return;
+    setPicked(val);
+    setLocked(true);
+    const correct = val !== null && val === q.a;
+    setScore(s => correct ? s+1 : s);
+    setStreak(st => { const ns = correct?st+1:0; setMaxStreak(m=>Math.max(m,ns)); return ns; });
+    setLog(l => [...l, {correct, timeout:val===null, picked:val, q}]);
+  };
+
+  // ── Exam mode ──────────────────────────────────────────────────────────────
+  const pickExam = (val) => {
+    const updated = [...examLog];
+    updated[idx] = {picked:val, q:qsRef.current[idxRef.current]};
+    setExamLog(updated);
+  };
+
+  const examNext = async () => {
+    const q   = qsRef.current[idxRef.current];
+    const cur = examLog[idx] ?? {picked:null, q};
+    const full = [...examLog]; full[idx] = cur;
+    if (idx+1 >= qsRef.current.length) {
+      const sc   = full.filter(e=>e&&e.picked===e.q.a).length;
+      const secs = Math.round((Date.now()-startRef.current)/1000);
+      setScore(sc); setElapsed(secs);
+      const entry = {
+        date:new Date().toLocaleDateString(),
+        time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),
+        score:sc, total:qsRef.current.length, diff:cfg.diff, mod:cfg.mod,
+        pct:Math.round(sc/qsRef.current.length*100), secs, maxStreak:0, mode:cfg.mode,
+      };
+      const newHist = await saveHistory(entry);
+      const finalLog = full.map(e => ({correct:e&&e.picked===e.q.a, timeout:false, picked:e?.picked??null, q:e?.q??q}));
+      setLog(finalLog);
+      await updateErrors(finalLog);
+      const newUnlocked = await checkAchievements(newHist, bookmarks, unlocked);
+      if (entry.pct === 100) { setConfetti(true); setTimeout(() => setConfetti(false), 4500); }
+      setScreen("result");
+    } else {
+      setIdx(i => i+1);
+    }
+  };
+
+  // ── Quiz next ──────────────────────────────────────────────────────────────
+  const goNext = async () => {
+    if (idx+1 >= questions.length) {
+      const secs = Math.round((Date.now()-startRef.current)/1000);
+      setElapsed(secs);
+      const entry = {
+        date:new Date().toLocaleDateString(),
+        time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),
+        score, total:questions.length, diff:cfg.diff, mod:cfg.mod,
+        pct:Math.round(score/questions.length*100), secs, maxStreak, mode:cfg.mode,
+      };
+      const newHist = await saveHistory(entry);
+      const curLog  = logRef.current;
+      await updateErrors(curLog);
+      await checkAchievements(newHist, bookmarks, unlocked);
+      if (entry.pct === 100) { setConfetti(true); setTimeout(() => setConfetti(false), 4500); }
+      setScreen("result");
+    } else {
+      setIdx(i=>i+1); setPicked(null); setLocked(false); setTimeLeft(TIMER[cfg.diff]);
+    }
+  };
+
+  // ── Smart pool builder ─────────────────────────────────────────────────────
+  const buildSmartPool = (pool) => {
+    const weighted = [];
+    pool.forEach(q => {
+      const w = 1 + Math.min((errors[q.id]||0)*2, 6);
+      for (let i=0; i<w; i++) weighted.push(q);
+    });
+    const seen = new Set();
+    return shuffle(weighted).filter(q => { if (seen.has(q.id)) return false; seen.add(q.id); return true; });
+  };
+
+  // ── Start quiz ─────────────────────────────────────────────────────────────
+  const startQuiz = () => {
+    let pool = [...QB];
+    if (cfg.mod === "bookmarked") {
+      pool = QB.filter(q => bookmarks.includes(q.id));
+    } else if (cfg.mod === "smart") {
+      // use full QB, weighted
+    } else {
+      if (cfg.mod !== "All Modules")  pool = pool.filter(q => q.mod   === cfg.mod);
+      if (cfg.topic !== "All Topics") pool = pool.filter(q => q.topic === cfg.topic);
+      if (cfg.type !== "all")         pool = pool.filter(q => q.type  === cfg.type);
+      pool = pool.filter(q => DIFFS[cfg.diff].includes(q.diff));
+    }
+    if (!pool.length) { alert("No questions match — adjust filters."); return; }
+    const sorted = cfg.mod === "smart" ? buildSmartPool(pool) : shuffle(pool);
+    const qs = sorted.slice(0, Math.min(cfg.count, sorted.length));
+    setQuestions(qs); qsRef.current = qs;
+    setIdx(0); idxRef.current = 0;
+    setPicked(null); setLocked(false); lockedRef.current = false;
+    setScore(0); setStreak(0); setMaxStreak(0);
+    setLog([]); logRef.current = [];
+    setExamLog([]); setFlipped(false);
+    setTimeLeft(TIMER[cfg.diff]); startRef.current = Date.now();
+    setScreen("quiz");
+  };
+
+  // ── Derived values ─────────────────────────────────────────────────────────
+  const q        = questions[idx] || null;
+  const TOTAL    = questions.length;
+  const pct      = TOTAL>0 ? score/TOTAL : 0;
+  const grade    = pct>=.9?"Outstanding 🏆":pct>=.7?"Great Job 🌟":pct>=.5?"Not Bad 👍":"Keep Practicing 📚";
+  const best     = history.length ? Math.max(...history.map(h=>h.pct)) : 0;
+  const avgPct   = history.length ? Math.round(history.reduce((s,h)=>s+h.pct,0)/history.length) : 0;
+  const errorCnt = Object.values(errors).filter(v=>v>0).length;
+  const availTopics = ["All Topics", ...new Set(
+    QB.filter(q => cfg.mod==="All Modules"||q.mod===cfg.mod).map(q=>q.topic)
+  )];
+
+  // ── Tab routing (Stats / Awards) ───────────────────────────────────────────
+  if (screen === "home" && tab === "stats") {
+    return (
+      <div>
+        <StatsScreen history={history}/>
+        <BottomNav tab={tab} onTab={setTab}/>
+        <Toast msg={toast}/>
+      </div>
+    );
+  }
+  if (screen === "home" && tab === "awards") {
+    return (
+      <div>
+        <AwardsScreen unlocked={unlocked}/>
+        <BottomNav tab={tab} onTab={setTab}/>
+        <Toast msg={toast}/>
+      </div>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  HOME SCREEN
+  // ══════════════════════════════════════════════════════════════════════════
+  if (screen === "home") {
+    return (
+      <div>
+        <Shell>
+          {/* Hero */}
+          <div style={{background:"linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#312e81 100%)",
+            padding:"36px 16px 60px", position:"relative", overflow:"hidden"}}>
+            <div style={{position:"absolute", top:-70, right:-70, width:260, height:260,
+              borderRadius:"50%", background:"rgba(99,102,241,.18)"}}/>
+            <div style={{position:"absolute", bottom:-60, left:-30, width:180, height:180,
+              borderRadius:"50%", background:"rgba(14,165,233,.12)"}}/>
+            <Page>
+              <div className="fadeUp" style={{display:"flex", alignItems:"center", gap:14, marginBottom:24}}>
+                <div style={{width:52, height:52, borderRadius:16,
+                  background:"linear-gradient(135deg,#0ea5e9,#6366f1)",
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                  fontSize:26, boxShadow:"0 8px 24px rgba(99,102,241,.5)", flexShrink:0}}>🚨</div>
+                <div>
+                  <h1 style={{color:"#fff", fontSize:23, fontWeight:900, margin:0, letterSpacing:-.4}}>EMT Quiz App</h1>
+                  <p style={{color:"rgba(255,255,255,.45)", fontSize:11, margin:0}}>Emergency Medical Technician Training</p>
+                </div>
+                <Badge color="#38bdf8" bg="rgba(56,189,248,.15)">v7</Badge>
+              </div>
+              <div style={{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10}}>
+                {[
+                  {l:"Sessions",  v:history.length||0,              i:"🎯", c:"#38bdf8"},
+                  {l:"Best",      v:history.length ? best+"%" : "—",i:"🏆", c:"#fbbf24"},
+                  {l:"Avg",       v:history.length ? avgPct+"%" : "—",i:"📈",c:"#34d399"},
+                ].map((s,i) => (
+                  <div key={i} className={"fadeUp s"+(i+1)}
+                    style={{background:"rgba(255,255,255,.1)", borderRadius:16, padding:"14px 10px",
+                      textAlign:"center", border:"1px solid rgba(255,255,255,.1)", backdropFilter:"blur(10px)"}}>
+                    <div style={{fontSize:20, marginBottom:4}}>{s.i}</div>
+                    <div style={{color:s.c, fontSize:20, fontWeight:900, lineHeight:1}}>{s.v}</div>
+                    <div style={{color:"rgba(255,255,255,.4)", fontSize:10, marginTop:3,
+                      textTransform:"uppercase", letterSpacing:.8}}>{s.l}</div>
+                  </div>
+                ))}
+              </div>
+            </Page>
+          </div>
+
+          <Page>
+            <div style={{marginTop:-28, display:"flex", flexDirection:"column", gap:18}}>
+
+              {/* Study modes */}
+              <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:12}}>
+                {[
+                  {icon:"⚡",title:"Quiz",      desc:"Timed · live feedback",         col:"#0ea5e9",grad:"linear-gradient(135deg,#0ea5e9,#6366f1)",mode:"quiz", badge:"Popular"},
+                  {icon:"📝",title:"Exam",      desc:"Answer all, then review",       col:"#f59e0b",grad:"linear-gradient(135deg,#f59e0b,#f97316)",mode:"exam"},
+                  {icon:"🃏",title:"Flashcards",desc:"Flip-to-reveal study",          col:"#8b5cf6",grad:"linear-gradient(135deg,#8b5cf6,#6366f1)",mode:"flash"},
+                  {icon:"🧠",title:"Smart",     desc:errorCnt+" weak Qs prioritised", col:"#10b981",grad:"linear-gradient(135deg,#10b981,#059669)",mode:"quiz",smart:true,badge:errorCnt>0?"Adaptive":null},
+                ].map((m,i) => (
+                  <div key={i} className={"fadeUp s"+(i+1)+" lift"}
+                    onClick={() => { setCfg(c=>({...c,mode:m.mode,mod:m.smart?"smart":"All Modules"})); setScreen("settings"); }}
+                    style={{background:"#fff", borderRadius:20, padding:"18px 16px",
+                      boxShadow:"0 4px 16px rgba(0,0,0,.07)", border:"1px solid rgba(0,0,0,.05)",
+                      position:"relative", overflow:"hidden"}}>
+                    <div style={{position:"absolute",top:0,left:0,right:0,height:4,background:m.grad}}/>
+                    {m.badge && (
+                      <span style={{position:"absolute",top:10,right:10,background:m.grad,color:"#fff",
+                        fontSize:8,fontWeight:900,borderRadius:99,padding:"2px 7px"}}>{m.badge}</span>
+                    )}
+                    <div style={{fontSize:28, marginBottom:10, marginTop:6}}>{m.icon}</div>
+                    <div style={{color:m.col, fontWeight:800, fontSize:13, marginBottom:4}}>{m.title}</div>
+                    <div style={{color:"#94a3b8", fontSize:11, lineHeight:1.5}}>{m.desc}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Module list */}
+              <div>
+                <SectionHead>Modules</SectionHead>
+                <div style={{display:"flex", flexDirection:"column", gap:8, marginTop:10}}>
+                  {Object.entries(MOD_META).map(([m, meta]) => {
+                    const cnt  = m==="All Modules" ? QB.length : QB.filter(q=>q.mod===m).length;
+                    const done = history.filter(h=>h.mod===m);
+                    const avg  = done.length ? Math.round(done.reduce((s,h)=>s+h.pct,0)/done.length) : null;
+                    return (
+                      <div key={m} className="lift"
+                        onClick={() => { setCfg(c=>({...c,mod:m,topic:"All Topics",mode:"quiz"})); setScreen("settings"); }}
+                        style={{background:"#fff", borderRadius:16, padding:"14px 16px",
+                          display:"flex", alignItems:"center", gap:14,
+                          boxShadow:"0 2px 8px rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.05)",
+                          borderLeft:"4px solid "+meta.col}}>
+                        <div style={{width:42, height:42, borderRadius:13, background:meta.light,
+                          display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, flexShrink:0}}>
+                          {meta.icon}
+                        </div>
+                        <div style={{flex:1, minWidth:0}}>
+                          <div style={{color:"#1e293b", fontSize:13, fontWeight:700, marginBottom:2}}>{m}</div>
+                          <div style={{color:"#94a3b8", fontSize:11}}>{cnt} questions</div>
+                        </div>
+                        {avg !== null && (
+                          <div style={{textAlign:"right", flexShrink:0}}>
+                            <div style={{color:avg>=70?"#10b981":avg>=50?"#f59e0b":"#ef4444", fontSize:16, fontWeight:800}}>{avg}%</div>
+                            <div style={{color:"#94a3b8", fontSize:10}}>avg</div>
+                          </div>
+                        )}
+                        <div style={{color:"#d1d5db", fontSize:18}}>›</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Bookmarks row */}
+              <div className="lift"
+                onClick={() => { setCfg(c=>({...c,mod:"bookmarked",mode:"quiz"})); setScreen("settings"); }}
+                style={{background:"#fff", borderRadius:16, padding:"14px 16px",
+                  display:"flex", alignItems:"center", gap:14,
+                  boxShadow:"0 2px 8px rgba(0,0,0,.05)", border:"1px solid rgba(0,0,0,.05)"}}>
+                <div style={{width:42, height:42, borderRadius:13, background:"#fce7f3",
+                  display:"flex", alignItems:"center", justifyContent:"center", fontSize:20, flexShrink:0}}>🔖</div>
+                <div style={{flex:1}}>
+                  <div style={{color:"#1e293b", fontSize:13, fontWeight:700}}>Bookmarked Questions</div>
+                  <div style={{color:"#94a3b8", fontSize:11}}>{bookmarks.length} saved</div>
+                </div>
+                <div style={{color:"#d1d5db", fontSize:18}}>›</div>
+              </div>
+
+              {/* Recent sessions */}
+              {history.length > 0 && (
+                <div>
+                  <SectionHead>Recent Sessions</SectionHead>
+                  <div style={{display:"flex", flexDirection:"column", gap:8, marginTop:10}}>
+                    {history.slice(0,4).map((h,i) => {
+                      const c = h.pct>=70?"#10b981":h.pct>=50?"#f59e0b":"#ef4444";
+                      return (
+                        <div key={i} style={{background:"#fff", borderRadius:14, padding:"12px 16px",
+                          display:"flex", justifyContent:"space-between", alignItems:"center",
+                          boxShadow:"0 1px 4px rgba(0,0,0,.05)", borderLeft:"4px solid "+c}}>
+                          <div>
+                            <div style={{color:"#1e293b", fontSize:13, fontWeight:600}}>
+                              {(MOD_META[h.mod]||MOD_META["All Modules"]).icon} {h.mod}
+                            </div>
+                            <div style={{color:"#94a3b8", fontSize:11, marginTop:2}}>
+                              {h.date} · {D_LABEL[h.diff]||h.diff}
+                            </div>
+                          </div>
+                          <div style={{color:c, fontSize:20, fontWeight:900}}>{h.pct}%</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <Btn full size="lg" onClick={() => setScreen("settings")}
+                style={{borderRadius:16, boxShadow:"0 8px 24px rgba(14,165,233,.3)"}}>
+                🚀 Start Quiz
+              </Btn>
+            </div>
+          </Page>
+        </Shell>
+        <BottomNav tab={tab} onTab={setTab}/>
+        <Toast msg={toast}/>
+      </div>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  SETTINGS SCREEN
+  // ══════════════════════════════════════════════════════════════════════════
+  if (screen === "settings") {
+    const isSmart  = cfg.mod === "smart";
+    const isFlash  = cfg.mode === "flash";
+    const isExam   = cfg.mode === "exam";
+    const poolSize = (() => {
+      if (cfg.mod === "bookmarked") return bookmarks.length;
+      if (isSmart) return QB.length;
+      let p = [...QB];
+      if (cfg.mod !== "All Modules")  p = p.filter(q=>q.mod===cfg.mod);
+      if (cfg.topic !== "All Topics") p = p.filter(q=>q.topic===cfg.topic);
+      if (cfg.type !== "all")         p = p.filter(q=>q.type===cfg.type);
+      return p.filter(q=>DIFFS[cfg.diff].includes(q.diff)).length;
+    })();
+    const headerGrad = isSmart
+      ? "linear-gradient(135deg,#10b981,#059669)"
+      : isExam
+        ? "linear-gradient(135deg,#f59e0b,#f97316)"
+        : isFlash
+          ? "linear-gradient(135deg,#8b5cf6,#6366f1)"
+          : "linear-gradient(135deg,#0ea5e9,#6366f1)";
+
+    return (
+      <Shell noNav>
+        <div style={{background:headerGrad, padding:"20px 16px 40px"}}>
+          <Page>
+            <div style={{display:"flex", alignItems:"center", gap:12}}>
+              <button onClick={() => setScreen("home")}
+                style={{background:"rgba(255,255,255,.2)", border:"none", borderRadius:10,
+                  width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
+                  color:"#fff", fontSize:18, cursor:"pointer"}}>←</button>
+              <h2 style={{color:"#fff", fontWeight:900, fontSize:20, margin:0}}>Quiz Settings</h2>
+              <span style={{marginLeft:"auto", background:"rgba(255,255,255,.2)", color:"#fff",
+                borderRadius:99, padding:"4px 12px", fontSize:11, fontWeight:700}}>
+                {isSmart?"🧠 Smart":isExam?"📝 Exam":isFlash?"🃏 Flash":"⚡ Quiz"}
+              </span>
+            </div>
+          </Page>
+        </div>
+        <Page>
+          <div style={{marginTop:-20, display:"flex", flexDirection:"column", gap:14}}>
+            <Card>
+              <div style={{display:"flex", flexDirection:"column", gap:16}}>
+
+                {isSmart && (
+                  <div style={{background:"rgba(16,185,129,.07)", borderRadius:12, padding:"12px 14px",
+                    border:"1px solid rgba(16,185,129,.2)"}}>
+                    <div style={{color:"#065f46", fontWeight:700, fontSize:14, marginBottom:4}}>🧠 Smart Mode</div>
+                    <div style={{color:"#6b7280", fontSize:12, lineHeight:1.6}}>
+                      {errorCnt > 0
+                        ? "Prioritising "+errorCnt+" questions you've previously missed."
+                        : "Make some mistakes first to activate Smart prioritisation!"}
+                    </div>
+                  </div>
+                )}
+
+                {!isSmart && cfg.mod !== "bookmarked" && (
+                  <>
+                    <SGroup label="Module">
+                      <div style={{display:"flex", flexWrap:"wrap", gap:7}}>
+                        {MODS.map(o => (
+                          <SPill key={o} active={cfg.mod===o}
+                            onClick={() => setCfg(c=>({...c,mod:o,topic:"All Topics"}))}>
+                            {MOD_META[o]?.icon} {o}
+                          </SPill>
+                        ))}
+                      </div>
+                    </SGroup>
+                    <SGroup label="Topic">
+                      <div style={{display:"flex", flexWrap:"wrap", gap:7}}>
+                        {availTopics.map(o => (
+                          <SPill key={o} active={cfg.topic===o}
+                            onClick={() => setCfg(c=>({...c,topic:o}))}>{o}</SPill>
+                        ))}
+                      </div>
+                    </SGroup>
+                    <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:14}}>
+                      <SGroup label="Type">
+                        <div style={{display:"flex", flexDirection:"column", gap:6}}>
+                          {[["all","All Mixed"],["mc","Multiple Choice"],["tf","True / False"]].map(([v,l]) => (
+                            <SPill key={v} active={cfg.type===v} onClick={() => setCfg(c=>({...c,type:v}))}>{l}</SPill>
+                          ))}
+                        </div>
+                      </SGroup>
+                      <SGroup label="Difficulty">
+                        <div style={{display:"flex", flexDirection:"column", gap:6}}>
+                          {[["easy","🟢 Easy · 30s"],["medium","🟡 Med · 20s"],["hard","🔴 Hard · 10s"]].map(([v,l]) => (
+                            <SPill key={v} active={cfg.diff===v} onClick={() => setCfg(c=>({...c,diff:v}))}>{l}</SPill>
+                          ))}
+                        </div>
+                      </SGroup>
+                    </div>
+                  </>
+                )}
+
+                <SGroup label="Number of Questions">
+                  <div style={{display:"flex", gap:7, flexWrap:"wrap"}}>
+                    {[5,10,15,20,30].map(n => (
+                      <SPill key={n} active={cfg.count===n} onClick={() => setCfg(c=>({...c,count:n}))}>{n}</SPill>
+                    ))}
+                  </div>
+                </SGroup>
+              </div>
+            </Card>
+
+            <div style={{background:"rgba(14,165,233,.06)", border:"1.5px solid rgba(14,165,233,.2)",
+              borderRadius:14, padding:"14px 16px", display:"flex", justifyContent:"space-between", alignItems:"center"}}>
+              <div>
+                <div style={{color:"#1e293b", fontSize:14, fontWeight:700}}>{Math.min(cfg.count,poolSize)} questions ready</div>
+                <div style={{color:"#94a3b8", fontSize:12, marginTop:2}}>
+                  Pool: {poolSize}{cfg.mode==="quiz"?" · "+TIMER[cfg.diff]+"s per Q":""}
+                </div>
+                {poolSize===0 && <div style={{color:"#ef4444", fontSize:12, marginTop:4}}>⚠️ No questions match</div>}
+              </div>
+              <div style={{fontSize:32}}>{isSmart?"🧠":isExam?"📋":isFlash?"🃏":"⚡"}</div>
+            </div>
+
+            <Btn full size="lg" onClick={startQuiz} disabled={poolSize===0}
+              style={{borderRadius:16, background:headerGrad, boxShadow:"0 8px 24px rgba(14,165,233,.25)"}}>
+              ▶ Start {isSmart?"Smart Quiz":isFlash?"Flashcards":isExam?"Exam":"Quiz"}
+            </Btn>
+          </div>
+        </Page>
+        <Toast msg={toast}/>
+      </Shell>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  QUIZ / EXAM / FLASH SCREEN
+  // ══════════════════════════════════════════════════════════════════════════
+  if (screen === "quiz") {
+    if (!q) {
+      return (
+        <Shell noNav>
+          <Page><div style={{padding:60, textAlign:"center", color:"#94a3b8"}}>Loading…</div></Page>
+        </Shell>
+      );
+    }
+
+    const isBookmarked = bookmarks.includes(q.id);
+    const modMeta      = MOD_META[q.mod] || MOD_META["All Modules"];
+
+    const BkBtn = () => (
+      <button onClick={() => toggleBookmark(q.id)}
+        style={{background:"none", border:"none", fontSize:20, cursor:"pointer", padding:4,
+          opacity: isBookmarked?1:.3,
+          filter: isBookmarked?"drop-shadow(0 0 6px #fbbf24)":"none",
+          transition:"all .2s"}}>🔖</button>
+    );
+
+    // ── FLASHCARD ──────────────────────────────────────────────────────────
+    if (cfg.mode === "flash") {
+      return (
+        <Shell noNav bg="#f8fafc">
+          <div style={{background:"#fff", padding:"16px", borderBottom:"1px solid #f1f5f9",
+            display:"flex", alignItems:"center", gap:12}}>
+            <button onClick={() => setScreen("home")}
+              style={{background:"#f1f5f9", border:"none", borderRadius:10, width:36, height:36,
+                display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", fontSize:16}}>✕</button>
+            <div style={{flex:1}}><ProgressBar val={idx+1} total={TOTAL} col="#8b5cf6" h={6}/></div>
+            <span style={{color:"#94a3b8", fontSize:13, fontWeight:600}}>{idx+1}/{TOTAL}</span>
+          </div>
+          <Page>
+            <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", margin:"16px 0 12px"}}>
+              <ModChip mod={q.mod}/>
+              <BkBtn/>
+            </div>
+            <div style={{perspective:1200, height:280, marginBottom:16}} onClick={() => setFlipped(f=>!f)}>
+              <div style={{position:"relative", width:"100%", height:"100%",
+                transformStyle:"preserve-3d", transition:"transform .55s cubic-bezier(.4,0,.2,1)",
+                transform: flipped?"rotateY(180deg)":""}}>
+                <div style={{position:"absolute", inset:0, backfaceVisibility:"hidden",
+                  WebkitBackfaceVisibility:"hidden", background:"#fff", borderRadius:22,
+                  padding:"24px 22px", display:"flex", flexDirection:"column",
+                  boxShadow:"0 8px 32px rgba(139,92,246,.15)", border:"1.5px solid rgba(139,92,246,.15)"}}>
+                  <span style={{color:"#8b5cf6", fontSize:10, fontWeight:800, letterSpacing:2,
+                    textTransform:"uppercase", marginBottom:16}}>❓ Question — tap to flip</span>
+                  <p style={{color:"#1e293b", fontSize:17, fontWeight:600, lineHeight:1.7, margin:0, flex:1}}>{q.q}</p>
+                  <p style={{color:"#d1d5db", fontSize:11, textAlign:"center", margin:"12px 0 0"}}>tap to reveal →</p>
+                </div>
+                <div style={{position:"absolute", inset:0, backfaceVisibility:"hidden",
+                  WebkitBackfaceVisibility:"hidden",
+                  background:"linear-gradient(135deg,#f0fdf4,#dcfce7)", borderRadius:22,
+                  padding:"24px 22px", display:"flex", flexDirection:"column",
+                  transform:"rotateY(180deg)",
+                  boxShadow:"0 8px 32px rgba(16,185,129,.15)", border:"1.5px solid rgba(16,185,129,.25)"}}>
+                  <span style={{color:"#10b981", fontSize:10, fontWeight:800, letterSpacing:2,
+                    textTransform:"uppercase", marginBottom:16}}>✅ Answer</span>
+                  <p style={{color:"#065f46", fontSize:20, fontWeight:800, margin:"0 0 14px"}}>
+                    {q.type==="tf" ? (q.a?"✅ True":"❌ False") : q.o[q.a]}
+                  </p>
+                  {q.exp && <p style={{color:"#374151", fontSize:12, margin:0, lineHeight:1.65, flex:1}}>{q.exp}</p>}
+                </div>
+              </div>
+            </div>
+            <TopicChip topic={q.topic}/>
+            <div style={{display:"flex", gap:10, marginTop:16}}>
+              <Btn variant="danger" size="md" style={{flex:1, borderRadius:14}}
+                onClick={() => { setFlipped(false); idx+1>=TOTAL ? setScreen("home") : setIdx(i=>i+1); }}>
+                😕 Hard
+              </Btn>
+              <Btn variant="success" size="md" style={{flex:1, borderRadius:14}}
+                onClick={() => { setFlipped(false); idx+1>=TOTAL ? setScreen("home") : setIdx(i=>i+1); }}>
+                😊 Got it
+              </Btn>
+            </div>
+          </Page>
+          <Toast msg={toast}/>
+        </Shell>
+      );
+    }
+
+    // ── EXAM MODE ──────────────────────────────────────────────────────────
+    if (cfg.mode === "exam") {
+      const examPicked = examLog[idx]?.picked ?? null;
+      return (
+        <Shell noNav bg="#f8fafc">
+          <div style={{background:"linear-gradient(135deg,#f59e0b,#f97316)", padding:"20px 16px 36px"}}>
+            <Page>
+              <div style={{display:"flex", alignItems:"center", gap:12}}>
+                <button onClick={() => setScreen("home")}
+                  style={{background:"rgba(255,255,255,.2)", border:"none", borderRadius:10,
+                    width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
+                    color:"#fff", fontSize:18, cursor:"pointer"}}>←</button>
+                <span style={{color:"rgba(255,255,255,.9)", fontSize:13, fontWeight:700}}>
+                  EXAM · Q{idx+1}/{TOTAL}
+                </span>
+                <div style={{flex:1}}/>
+                <BkBtn/>
+              </div>
+              <div style={{marginTop:12}}>
+                <ProgressBar val={idx+1} total={TOTAL} col="rgba(255,255,255,.5)" h={4}/>
+              </div>
+            </Page>
+          </div>
+          <Page>
+            <div style={{marginTop:-20}}>
+              <Card style={{marginBottom:14}}>
+                <TopicChip topic={q.topic}/>
+                <p className="slideIn" key={idx}
+                  style={{color:"#1e293b", fontSize:18, fontWeight:700, lineHeight:1.65, margin:"12px 0 0"}}>
+                  {q.q}
+                </p>
+              </Card>
+              <Options q={q} locked={false} picked={null} onPick={pickExam}
+                examPicked={examPicked} examMode={true}/>
+              <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:16}}>
+                <span style={{color:"#94a3b8", fontSize:12}}>
+                  {examPicked !== null ? "✓ Answer selected" : "Select to continue"}
+                </span>
+                <Btn onClick={examNext} disabled={examPicked === null} size="sm"
+                  style={{borderRadius:12,
+                    background: examPicked!==null ? "linear-gradient(135deg,#f59e0b,#f97316)" : "#e2e8f0",
+                    color: examPicked!==null ? "#fff" : "#94a3b8"}}>
+                  {idx+1>=TOTAL ? "Finish ✓" : "Next →"}
+                </Btn>
+              </div>
+            </div>
+          </Page>
+          <Toast msg={toast}/>
+        </Shell>
+      );
+    }
+
+    // ── QUIZ MODE ──────────────────────────────────────────────────────────
+    return (
+      <Shell noNav bg="#f8fafc">
+        <div style={{background:"#fff", borderBottom:"1px solid #f1f5f9", padding:"14px 16px"}}>
+          <Page>
+            <div style={{display:"flex", alignItems:"center", gap:12}}>
+              <button onClick={() => setScreen("home")}
+                style={{background:"#f1f5f9", border:"none", borderRadius:10, width:34, height:34,
+                  display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", fontSize:16}}>✕</button>
+              <div style={{flex:1}}><ProgressBar val={idx+1} total={TOTAL} col={modMeta.col} h={6}/></div>
+              <TimerRing total={TIMER[cfg.diff]} left={timeLeft}/>
+            </div>
+          </Page>
+        </div>
+        <Page>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", margin:"16px 0 8px"}}>
+            <div style={{display:"flex", gap:7, alignItems:"center", flexWrap:"wrap"}}>
+              <ModChip mod={q.mod}/>
+              <Badge color={q.diff===1?"#10b981":q.diff===2?"#f59e0b":"#ef4444"}>
+                {["","Easy","Medium","Hard"][q.diff]}
+              </Badge>
+              {cfg.mod==="smart" && (errors[q.id]||0)>0 && (
+                <Badge color="#ec4899">⚠️ {errors[q.id]}× missed</Badge>
+              )}
+            </div>
+            <div style={{display:"flex", alignItems:"center", gap:10}}>
+              <span style={{color:"#94a3b8", fontSize:13, fontWeight:600}}>
+                {score}<span style={{color:"#d1d5db"}}>/{idx>0?idx:1}</span>
+              </span>
+              <BkBtn/>
+            </div>
+          </div>
+
+          {streak >= 2 && (
+            <div className="popIn" style={{display:"inline-flex", alignItems:"center", gap:6,
+              background:"linear-gradient(135deg,#dc2626,#f97316)", color:"#fff",
+              borderRadius:99, padding:"5px 14px", fontSize:12, fontWeight:800, marginBottom:4}}>
+              {streak>=5?"🔥🔥":"🔥"} {streak}× streak
+            </div>
+          )}
+
+          <TopicChip topic={q.topic}/>
+
+          <Card style={{margin:"10px 0"}}>
+            <p className="slideIn" key={idx}
+              style={{color:"#1e293b", fontSize:18, fontWeight:700, lineHeight:1.7, margin:0}}>
+              {q.q}
+            </p>
+          </Card>
+
+          <Options q={q} locked={locked} picked={picked} onPick={lockAnswer}/>
+
+          {locked && q.exp && (
+            <div className="fadeUp" style={{background:"rgba(99,102,241,.06)",
+              border:"1.5px solid rgba(99,102,241,.18)", borderRadius:14, padding:"14px 16px",
+              borderLeft:"4px solid #6366f1", marginTop:10}}>
+              <p style={{color:"#4f46e5", fontSize:10, fontWeight:800, letterSpacing:1,
+                textTransform:"uppercase", margin:"0 0 6px"}}>💡 Explanation</p>
+              <p style={{color:"#374151", fontSize:13, lineHeight:1.65, margin:0}}>{q.exp}</p>
+            </div>
+          )}
+
+          {locked && (
+            <div className="fadeUp" style={{display:"flex", justifyContent:"space-between",
+              alignItems:"center", borderRadius:16, padding:"14px 16px", marginTop:10,
+              background: picked===q.a ? "rgba(16,185,129,.08)" : "rgba(239,68,68,.07)",
+              border: "1.5px solid "+(picked===q.a?"rgba(16,185,129,.3)":"rgba(239,68,68,.2)")}}>
+              <span style={{fontWeight:700, fontSize:14}}>
+                {picked === null
+                  ? <span style={{color:"#f97316"}}>⏰ Time's up!</span>
+                  : picked === q.a
+                    ? <span style={{color:"#10b981"}}>✅ Correct!{streak>=2?" "+streak+"× 🔥":""}</span>
+                    : <span style={{color:"#ef4444"}}>❌ Ans: <span style={{color:"#374151", fontWeight:600}}>
+                        {q.type==="tf" ? (q.a?"True":"False") : q.o[q.a]}
+                      </span></span>
+                }
+              </span>
+              <Btn onClick={goNext} size="sm" style={{borderRadius:12, minWidth:90}}>
+                {idx+1>=TOTAL ? "Results →" : "Next →"}
+              </Btn>
+            </div>
+          )}
+        </Page>
+        <Toast msg={toast}/>
+      </Shell>
+    );
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  RESULT SCREEN
+  // ══════════════════════════════════════════════════════════════════════════
+  const scoreCol = pct>=.7?"#10b981":pct>=.5?"#f59e0b":"#ef4444";
+  const scoreBg  = pct>=.7
+    ? "linear-gradient(135deg,#ecfdf5,#d1fae5)"
+    : pct>=.5
+      ? "linear-gradient(135deg,#fffbeb,#fef3c7)"
+      : "linear-gradient(135deg,#fef2f2,#fee2e2)";
+  const topicMap = {};
+  log.forEach(l => {
+    if (!topicMap[l.q.topic]) topicMap[l.q.topic] = {c:0, t:0};
+    topicMap[l.q.topic].t++;
+    if (l.correct) topicMap[l.q.topic].c++;
+  });
+
+  return (
+    <div>
+      {confetti && <Confetti/>}
+      <Shell noNav>
+        <div style={{background:scoreBg, padding:"36px 16px 52px"}}>
+          <Page>
+            <div className="fadeUp" style={{display:"flex", gap:20, alignItems:"center"}}>
+              <ScoreDonut pct={pct} score={score} total={TOTAL}/>
+              <div>
+                <h2 style={{color:"#1e293b", fontSize:22, fontWeight:900, margin:"0 0 6px"}}>{grade}</h2>
+                <p style={{color:"#64748b", fontSize:13, margin:"0 0 10px"}}>
+                  {cfg.mod} · {D_LABEL[cfg.diff]} · {cfg.mode}
+                </p>
+                <div style={{display:"flex", gap:14, flexWrap:"wrap"}}>
+                  <span style={{color:"#475569", fontSize:12}}>⏱ {elapsed}s</span>
+                  {cfg.mode==="quiz" && <span style={{color:"#475569", fontSize:12}}>🔥 Best streak: {maxStreak}</span>}
+                  <span style={{color:"#475569", fontSize:12}}>✓{score} ✗{TOTAL-score}</span>
+                </div>
+                {pct===1 && (
+                  <div className="popIn" style={{marginTop:10, display:"inline-block",
+                    background:"linear-gradient(135deg,#fbbf24,#f59e0b)", color:"#fff",
+                    borderRadius:99, padding:"5px 14px", fontSize:12, fontWeight:800}}>
+                    🎉 Perfect Score!
+                  </div>
+                )}
+              </div>
+            </div>
+          </Page>
+        </div>
+
+        <Page>
+          <div style={{marginTop:-24, display:"flex", flexDirection:"column", gap:16}}>
+
+            <Card>
+              <p style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:1.5,
+                textTransform:"uppercase", margin:"0 0 12px"}}>Answer Map</p>
+              <div style={{display:"flex", flexWrap:"wrap", gap:6}}>
+                {log.map((l, i) => (
+                  <div key={i} title={"Q"+(i+1)} style={{width:32, height:32, borderRadius:10,
+                    display:"flex", alignItems:"center", justifyContent:"center",
+                    fontSize:12, fontWeight:800,
+                    background: l.correct?"rgba(16,185,129,.12)":l.timeout?"rgba(249,115,22,.12)":"rgba(239,68,68,.1)",
+                    color:      l.correct?"#10b981":l.timeout?"#f97316":"#ef4444",
+                    border:     "1.5px solid "+(l.correct?"rgba(16,185,129,.3)":l.timeout?"rgba(249,115,22,.3)":"rgba(239,68,68,.25)")}}>
+                    {l.correct?"✓":l.timeout?"⏰":"✗"}
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card>
+              <p style={{color:"#94a3b8", fontSize:10, fontWeight:800, letterSpacing:1.5,
+                textTransform:"uppercase", margin:"0 0 14px"}}>Topic Breakdown</p>
+              <div style={{display:"flex", flexDirection:"column", gap:12}}>
+                {Object.entries(topicMap).map(([tp, ts]) => {
+                  const r = ts.c/ts.t;
+                  const c = r>=.7?"#10b981":r>=.5?"#f59e0b":"#ef4444";
+                  return (
+                    <div key={tp}>
+                      <div style={{display:"flex", justifyContent:"space-between", marginBottom:5}}>
+                        <span style={{color:"#475569", fontSize:12, fontWeight:600,
+                          overflow:"hidden", whiteSpace:"nowrap", textOverflow:"ellipsis",
+                          maxWidth:"75%"}}>{tp}</span>
+                        <span style={{color:c, fontSize:12, fontWeight:800}}>{ts.c}/{ts.t}</span>
+                      </div>
+                      <ProgressBar val={ts.c} total={ts.t} col={c} h={5}/>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {log.some(l => !l.correct) && (
+              <div>
+                <SectionHead>Review Incorrect ({log.filter(l=>!l.correct).length})</SectionHead>
+                <div style={{display:"flex", flexDirection:"column", gap:10, marginTop:10}}>
+                  {log.filter(l=>!l.correct).map((l, i) => (
+                    <Card key={i} style={{borderLeft:"4px solid #ef4444", padding:"14px 16px"}}>
+                      <Badge color="#f97316" bg="rgba(249,115,22,.08)">{l.q.topic}</Badge>
+                      <p style={{color:"#374151", fontSize:13, margin:"10px 0 8px", lineHeight:1.55}}>{l.q.q}</p>
+                      <div style={{color:"#10b981", fontSize:13, fontWeight:700}}>
+                        ✅ {l.q.type==="tf" ? (l.q.a?"True":"False") : l.q.o[l.q.a]}
+                      </div>
+                      {l.q.exp && (
+                        <p style={{color:"#6b7280", fontSize:12, margin:"6px 0 0", lineHeight:1.6}}>
+                          💡 {l.q.exp}
+                        </p>
+                      )}
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div style={{display:"flex", gap:10}}>
+              <Btn onClick={startQuiz} style={{flex:2, borderRadius:14}}>🔄 Try Again</Btn>
+              <Btn onClick={() => setScreen("settings")} variant="outline" style={{flex:1, borderRadius:14}}>Settings</Btn>
+              <Btn onClick={() => { setScreen("home"); setTab("home"); }} variant="ghost" style={{flex:1, borderRadius:14}}>Home</Btn>
+            </div>
+          </div>
+        </Page>
+      </Shell>
+      <Toast msg={toast}/>
+    </div>
+  );
+}
+
+
+    // Mount app
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+
+    // Hide splash
+    const splash = document.getElementById('splash');
+    setTimeout(() => { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 700); }, 800);
+  </script>
+
+  <!-- PWA: register service worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('SW registered:', reg.scope))
+          .catch(err => console.log('SW error:', err));
+      });
+    }
+
+    // iOS install prompt helper
+    window.addEventListener('load', () => {
+      const isIos    = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+      const isInApp  = window.navigator.standalone;
+      const shown    = sessionStorage.getItem('ios-hint');
+      if (isIos && !isInApp && !shown) {
+        sessionStorage.setItem('ios-hint', '1');
+        const banner = document.createElement('div');
+        banner.innerHTML = `
+          <div style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+            background:#1e293b;color:#fff;border-radius:16px;padding:14px 18px;
+            font-family:sans-serif;font-size:13px;text-align:center;z-index:99999;
+            box-shadow:0 8px 32px rgba(0,0,0,.4);max-width:300px;width:90%;">
+            <div style="font-size:22px;margin-bottom:8px">📲</div>
+            <strong>Install on iPhone:</strong><br>
+            Tap <strong>Share ↑</strong> then <strong>"Add to Home Screen"</strong>
+            <br><button onclick="this.parentElement.parentElement.remove()"
+              style="margin-top:10px;background:rgba(255,255,255,.15);border:none;color:#fff;
+              border-radius:99px;padding:6px 16px;cursor:pointer;font-size:12px;">Got it</button>
+          </div>`;
+        document.body.appendChild(banner);
+        setTimeout(() => banner.remove(), 12000);
+      }
+    });
+  </script>
+</body>
+</html>
