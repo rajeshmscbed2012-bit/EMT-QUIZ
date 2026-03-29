@@ -1,8 +1,11 @@
-// EMT Quiz App — Service Worker v7
-const CACHE = 'emt-quiz-v7';
+// EMT Quiz App — Service Worker v8
+const CACHE = 'emt-quiz-v8';
 const ASSETS = [
   './',
   './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
   'https://unpkg.com/react@18/umd/react.production.min.js',
   'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js',
   'https://unpkg.com/@babel/standalone/babel.min.js',
@@ -13,8 +16,8 @@ self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE).then(cache => {
       // Cache local assets immediately; external ones best-effort
-      return cache.addAll(['./index.html']).then(() =>
-        Promise.allSettled(ASSETS.slice(1).map(url =>
+      return cache.addAll(['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png']).then(() =>
+        Promise.allSettled(ASSETS.slice(5).map(url =>
           fetch(url).then(r => cache.put(url, r)).catch(() => {})
         ))
       );
@@ -40,7 +43,12 @@ self.addEventListener('fetch', e => {
           caches.open(CACHE).then(cache => cache.put(e.request, clone));
         }
         return response;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => {
+        if (e.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return Response.error();
+      });
     })
   );
 });
